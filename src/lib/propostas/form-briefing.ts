@@ -41,6 +41,12 @@ export const briefingLogisticoConfig: BriefingFormConfig = {
           required: true,
         },
         {
+          id: 'quantidade_convidados',
+          label: 'Quantos convidados são esperados?',
+          type: 'text',
+          placeholder: 'Ex: 150 convidados',
+        },
+        {
           id: 'whatsapp_emergencia_noiva',
           label: 'WhatsApp / Telefone da Noiva',
           type: 'tel',
@@ -57,9 +63,27 @@ export const briefingLogisticoConfig: BriefingFormConfig = {
       ],
     },
     {
-      section_name: '2. Cronograma do Dia',
+      section_name: '2. Cronograma do Dia & Preparação',
       description: 'Horários previstos para alinhamento da equipe de fotografia e vídeo',
       fields: [
+        {
+          id: 'horario_inicio_preparacao',
+          label: 'Que horas começa a preparação?',
+          type: 'text',
+          placeholder: 'Ex: Noiva às 11:00 / Noivo às 13:30',
+        },
+        {
+          id: 'pessoas_junto_preparacao',
+          label: 'Quem estará com você nesse momento?',
+          type: 'textarea',
+          placeholder: 'Ex: Minha mãe, irmã e 3 madrinhas na preparação da noiva; pai e padrinhos com o noivo',
+        },
+        {
+          id: 'registrar_mae_vendo_pronta',
+          label: 'Deseja registrar o momento em que sua mãe, ou alguém especial te vê pronta?',
+          type: 'textarea',
+          placeholder: 'Ex: Sim, gostaria muito do registro emocionante com minha mãe, pai e madrinhas',
+        },
         {
           id: 'horario_preparacao_noiva',
           label: 'Início da preparação da Noiva (Making Of)',
@@ -194,7 +218,7 @@ export const briefingLogisticoConfig: BriefingFormConfig = {
       ],
     },
     {
-      section_name: '4. Pessoas-Chave e Contatos no Dia',
+      section_name: '4. Pessoas-Chave, Cores & Identidade Visual',
       fields: [
         {
           id: 'cerimonialista_nome_contato',
@@ -208,6 +232,18 @@ export const briefingLogisticoConfig: BriefingFormConfig = {
           label: 'Nomes dos Padrinhos e Madrinhas principais (para fotos de grupo)',
           type: 'textarea',
           placeholder: 'Liste os casais/padrinhos para organização das fotos',
+        },
+        {
+          id: 'paleta_cores_padrinhos_madrinhas',
+          label: 'Qual será a paleta de cores das madrinhas e padrinhos?',
+          type: 'text',
+          placeholder: 'Ex: Madrinhas em tons de terracota, padrinhos de terno cinza com gravata terracota',
+        },
+        {
+          id: 'identidade_visual_elementos',
+          label: 'Quais cores, estilos e elementos representam a identidade visual do casamento?',
+          type: 'textarea',
+          placeholder: 'Ex: Estilo boho chic, tons terrosos e folhagens, luzes de filamento, flores desconstruídas',
         },
         {
           id: 'pais_avos_nomes',
@@ -231,13 +267,37 @@ export const briefingLogisticoConfig: BriefingFormConfig = {
       ],
     },
     {
-      section_name: '5. Momentos e Detalhes que não Podem Faltar',
+      section_name: '5. Momentos, Músicas e Detalhes Especiais',
       fields: [
         {
           id: 'momentos_prioritarios',
           label: 'Há algum momento específico que vocês querem que seja registrado com atenção especial?',
           type: 'textarea',
           placeholder: 'Ex: reação do noivo na entrada da noiva, reação dos pais, 1º beijo, brinde, entrada na festa...',
+        },
+        {
+          id: 'momento_emocional_questao',
+          label: 'Existe algum momento emocional que você faz questão de registrar?',
+          type: 'textarea',
+          placeholder: 'Ex: O primeiro olhar dos pais, troca de votos sinceros, abraço dos avós, homenagem...',
+        },
+        {
+          id: 'historia_detalhe_especial',
+          label: 'Existe alguma história ou detalhe que gostariam que fosse registrado?',
+          type: 'textarea',
+          placeholder: 'Ex: Algo especial sobre a história de vocês, um presente surpresa, relíquia de família...',
+        },
+        {
+          id: 'musicas_casamento_festa',
+          label: 'Quais músicas tocarão no casamento e durante a festa?',
+          type: 'textarea',
+          placeholder: 'Ex: Músicas especiais da cerimônia (entrada, alianças, saída), banda e estilo musical da festa...',
+        },
+        {
+          id: 'objeto_especial_registro',
+          label: 'Existe algum objeto especial que precisa aparecer nos registros?',
+          type: 'textarea',
+          placeholder: 'Ex: Joia de família, terço no buquê, abotoaduras gravadas, carta escrita à mão, perfume do dia...',
         },
         {
           id: 'objetos_detalhes_fotografar',
@@ -254,7 +314,67 @@ export const briefingLogisticoConfig: BriefingFormConfig = {
       ],
     },
     {
-      section_name: '6. Imprevistos, Plano B & Expectativas',
+      section_name: '6. Estilo de Vídeo, Cenas & Inspirações',
+      description: 'Como vocês sonham em ver o registro cinematográfico do casamento',
+      fields: [
+        {
+          id: 'estilo_videos_trends',
+          label: 'Gostaria de fazer vídeos espontâneos ou prefere cenas mais dirigidas? (alguma trends em especial)',
+          type: 'textarea',
+          placeholder: 'Ex: Preferimos vídeos bem espontâneos e naturais, mas gostaríamos de gravar a trend da taça / transição...',
+        },
+        {
+          id: 'referencias_videos_inspiracao',
+          label: 'Tem referências de perfis ou vídeos que gostaria que eu utilizasse como inspiração?',
+          type: 'textarea',
+          placeholder: 'Ex: Links do Reels, TikTok, perfis do Instagram (@...) que vocês amam o estilo e narrativa...',
+        },
+      ],
+    },
+    {
+      section_name: '7. Cobertura Social Media, Stories & Tempo Real (Instagram)',
+      description: 'Alinhamento para postagens e marcações nas redes sociais no dia do evento',
+      fields: [
+        {
+          id: 'perfil_instagram_stories',
+          label: 'Qual será o perfil do Instagram onde os stories serão publicados?',
+          type: 'text',
+          placeholder: 'Ex: @noiva / @noivo ou perfil criado para o casamento',
+        },
+        {
+          id: 'perfil_instagram_tipo',
+          label: 'O perfil é público ou privado?',
+          type: 'radio',
+          options: ['Público', 'Privado'],
+        },
+        {
+          id: 'deseja_marcar_fornecedores',
+          label: 'Desejam que eu marque fornecedores?',
+          type: 'radio',
+          options: ['Sim', 'Não'],
+        },
+        {
+          id: 'quais_fornecedores_marcar',
+          label: 'Quais fornecedores devem ser marcados?',
+          type: 'textarea',
+          placeholder: 'Ex: Cerimonial (@...), Vestido (@...), Make/Penteado (@...), Espaço (@...), Decoração (@...), Buffet (@...)...',
+        },
+        {
+          id: 'divulgar_tempo_real',
+          label: 'Gostariam de divulgar o casamento em tempo real?',
+          type: 'radio',
+          options: ['Sim', 'Não'],
+        },
+        {
+          id: 'conteudo_publicado_apos_cerimonia',
+          label: 'Desejam que algum conteúdo seja publicado apenas após a cerimônia?',
+          type: 'textarea',
+          placeholder: 'Ex: Sim, não publicar o vestido da noiva e visual antes do altar / Não há restrições, pode publicar em tempo real',
+        },
+      ],
+    },
+    {
+      section_name: '8. Imprevistos, Plano B & Expectativas',
       fields: [
         {
           id: 'plano_b_chuva',

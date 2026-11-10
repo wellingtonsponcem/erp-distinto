@@ -171,20 +171,25 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     } catch (e) {}
 
     const clienteNome = contratoDb.cliente_nome || 'Cliente Contratante';
-    const titulo = contratoDb.titulo || `Contrato - ${clienteNome}`;
+    const rawTitulo = (contratoDb.titulo && contratoDb.titulo !== '{{TITULO_CONTRATO}}' && contratoDb.titulo !== '[TITULO_CONTRATO]')
+      ? contratoDb.titulo
+      : '';
+    const titulo = rawTitulo || `Contrato - ${clienteNome}`;
     const valor = parseFloat(contratoDb.valor_total || contratoDb.valor || 0);
 
     let htmlFinal = dadosParsed.contrato_texto || '';
 
     if (!htmlFinal) {
-      htmlFinal = await renderContractForRow(contratoDb, dadosParsed);
+      htmlFinal = await renderContractForRow({ ...contratoDb, titulo }, dadosParsed);
     }
 
     // Sanitizar títulos na tag title/body se necessário
-    if (htmlFinal.includes('{{TITULO_CONTRATO}}') || htmlFinal.includes('[TITULO_CONTRATO]')) {
-      htmlFinal = htmlFinal
-        .replace(/\{\{TITULO_CONTRATO\}\}/g, titulo)
-        .replace(/\[TITULO_CONTRATO\]/g, titulo);
+    htmlFinal = htmlFinal
+      .replace(/\{\{TITULO_CONTRATO\}\}/g, titulo)
+      .replace(/\[TITULO_CONTRATO\]/g, titulo);
+
+    if (htmlFinal.includes('<title>')) {
+      htmlFinal = htmlFinal.replace(/<title>.*?<\/title>/gi, `<title>REVISÃO: ${titulo}</title>`);
     }
 
     return {

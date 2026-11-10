@@ -34,11 +34,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     } catch (e) {}
 
     const clienteNome = contrato.cliente_nome || 'Cliente Contratante';
-    const titulo = contrato.titulo || `Contrato - ${clienteNome}`;
+    const rawTitulo = (contrato.titulo && contrato.titulo !== '{{TITULO_CONTRATO}}' && contrato.titulo !== '[TITULO_CONTRATO]')
+      ? contrato.titulo
+      : '';
+    const titulo = rawTitulo || `Contrato - ${clienteNome}`;
     const valor = parseFloat(contrato.valor_total || contrato.valor || 0);
 
     if (!dadosParsed.contrato_texto) {
-      dadosParsed.contrato_texto = await renderContractForRow(contrato, dadosParsed);
+      dadosParsed.contrato_texto = await renderContractForRow({ ...contrato, titulo }, dadosParsed);
     }
 
     let htmlFinal = dadosParsed.contrato_texto || '';
@@ -46,6 +49,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       htmlFinal = htmlFinal
         .replace(/\{\{TITULO_CONTRATO\}\}/g, titulo)
         .replace(/\[TITULO_CONTRATO\]/g, titulo);
+    }
+
+    // Garante que a tag <title> do HTML exiba o título real do contrato na aba do navegador
+    if (htmlFinal.includes('<title>')) {
+      htmlFinal = htmlFinal.replace(/<title>.*?<\/title>/gi, `<title>${titulo}</title>`);
+    } else if (htmlFinal.includes('<head>')) {
+      htmlFinal = htmlFinal.replace('<head>', `<head><title>${titulo}</title>`);
     }
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

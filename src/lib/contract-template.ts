@@ -247,7 +247,15 @@ export function renderMasterContractHtml(data: ContractRenderData): string {
   html = html.replace(/\{\{EMPRESA_EMAIL\}\}/g, data.empresa_email || EMPRESA_PADRAO.email);
   html = html.replace(/\{\{VALOR_TOTAL\}\}/g, valorTotalStr);
   html = html.replace(/\{\{CONDICOES_PAGAMENTO\}\}/g, formatCondicoesPagamento(data.condicoes_pagamento || 'Reserva de data: R$ 150,00 (cento e cinquenta reais), pagos no ato da contratação + Saldo: R$ 150,00 (cento e cinquenta reais), pagos até o momento da entrega das fotografias finais'));
-  html = html.replace(/\{\{TITULO_CONTRATO\}\}/g, data.titulo || 'Contrato de Prestação de Serviços Fotográficos - Ensaio Pré-Wedding');
+  const tituloLimpo = (data.titulo && data.titulo !== '{{TITULO_CONTRATO}}' && data.titulo !== '[TITULO_CONTRATO]')
+    ? data.titulo
+    : (data.cliente_nome ? `Contrato - ${data.cliente_nome}` : 'Contrato de Prestação de Serviços Fotográficos - Ensaio Pré-Wedding');
+
+  html = html.replace(/\{\{TITULO_CONTRATO\}\}/g, tituloLimpo);
+  html = html.replace(/\[TITULO_CONTRATO\]/g, tituloLimpo);
+  if (html.includes('<title>')) {
+    html = html.replace(/<title>.*?<\/title>/gi, `<title>${tituloLimpo}</title>`);
+  }
   html = html.replace(/\{\{DATA_EVENTO\}\}/g, data.data_evento || 'a definir');
   html = html.replace(/\{\{LOCAL_EVENTO\}\}/g, data.local_evento || 'a definir');
   html = html.replace(/\{\{DATA_ASSINATURA\}\}/g, dataAssinaturaStr);
