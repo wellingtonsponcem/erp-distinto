@@ -19,6 +19,25 @@ export function buildServicosWedding(rows: any[]): Record<string, any> {
 export function buildPlanosWedding(planosRows: any[], dados: any): any[] {
   const planos: any[] = [];
 
+  // Pacotes próprios desta proposta (ex.: orçamento sob medida). Substituem os planos do catálogo.
+  if (Array.isArray(dados.planos_personalizados) && dados.planos_personalizados.length > 0) {
+    return dados.planos_personalizados
+      .filter((p: any) => p && p.id && p.nome)
+      .map((p: any) => ({
+        id: String(p.id).replace(/[^a-z0-9_-]/gi, ''),
+        nome: String(p.nome),
+        preco_venda: Number(p.preco) || 0,
+        descricao: p.descricao ?? '',
+        condicoes: p.condicoes ?? '',
+        prazo_minimo: 0,
+        itens_json: null,
+        show_boudoir: false,
+        show_prewedding: false,
+        extra_upgrades: [],
+        custom_items: Array.isArray(p.itens) ? p.itens : [],
+      }));
+  }
+
   for (const pkg of planosRows || []) {
     const slug = String(pkg.nome || '')
       .toLowerCase()

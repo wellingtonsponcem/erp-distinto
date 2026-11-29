@@ -73,10 +73,19 @@ export function render(ctx: SlideCtx): string {
 
   const nomeNoivo = d.nome_noivo ?? '';
   const nomeNoiva = d.nome_noiva ?? '';
-  const nomeCasal = (nomeNoivo && nomeNoiva) ? `${nomeNoivo} & ${nomeNoiva}` : proposta.cliente_nome;
+  const nomeCasal = !vazio(d.nome_casal) ? String(d.nome_casal) : (nomeNoivo && nomeNoiva) ? `${nomeNoivo} & ${nomeNoiva}` : proposta.cliente_nome;
   const primeiroNomeNoiva = nomeNoiva.trim().split(' ')[0] || '';
   const primeiroNomeNoivo = nomeNoivo.trim().split(' ')[0] || '';
   const saudacaoCasal = "Olá, " + ((primeiroNomeNoivo && primeiroNomeNoiva) ? `${primeiroNomeNoivo} & ${primeiroNomeNoiva}` : proposta.cliente_nome) + "!";
+
+  // Sobrescritas opcionais por proposta (pacotes personalizados). Sem elas, o template fica igual.
+  const capaCasalHtml = !vazio(d.capa_casal)
+    ? nl2br(esc(mbUpper(String(d.capa_casal))))
+    : `${mbUpper(primeiroNomeNoivo)} &<br>${mbUpper(primeiroNomeNoiva)}`;
+  const saudacaoFinal = !vazio(d.saudacao) ? String(d.saudacao) : saudacaoCasal;
+  const tituloSlide = (id: string, padrao: string) => (!vazio(d['titulo_' + id]) ? nl2br(esc(String(d['titulo_' + id]))) : padrao);
+  const introSlide = (id: string, padrao: string) => (!vazio(d['intro_' + id]) ? esc(String(d['intro_' + id])) : padrao);
+  const investimentoSlide = (id: string, padrao: string) => (!vazio(d['investimento_' + id]) ? nl2br(esc(String(d['investimento_' + id]))) : padrao);
 
   const mensagemPessoalPadrao = 'A gente sabe que fotografia é muito mais do que só apertar um botão. Nosso trabalho é capturar o que vocês sentem um pelo outro, de um jeito que pareça real e sem poses forçadas.';
   let mensagemPessoal = String(d.mensagem_pessoal ?? '').trim();
@@ -849,14 +858,14 @@ Entrega em até 45 dias.`;
                     Casamento</h1>
                 <p class="capa-subtitulo"
                     style="font-family: var(--wedding-montserrat); font-size: 1.8rem; letter-spacing: 0.6em; color: #1a1a1a; margin-top: -10px; font-weight: 300;">
-                    FOTOGRAFIA E FILMMAKING</p>
+                    ${esc(String(d.capa_subtitulo ?? 'FOTOGRAFIA E FILMMAKING'))}</p>
             </div>
 
             <!-- Baixo Esquerda -->
             <div class="capa-bottom-box" style="text-align: left; max-width: 500px; color: #1a1a1a;">
                 <h2 class="capa-casal"
                     style="font-family: var(--wedding-montserrat); font-size: 2.2rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.2; margin-bottom: 20px;">
-                    ${mbUpper(primeiroNomeNoivo)} &<br>${mbUpper(primeiroNomeNoiva)}
+                    ${capaCasalHtml}
                 </h2>
                 <p class="capa-desc"
                     style="font-family: var(--wedding-montserrat); font-size: 1.4rem; line-height: 1.6; font-weight: 400; margin-bottom: 20px; opacity: 0.8;">
@@ -900,7 +909,7 @@ Entrega em até 45 dias.`;
             <div style="max-width: 480px;">
                 <p
                     style="font-family: var(--wedding-montserrat); font-size: 1.2rem; font-weight: 700; color: #1a1a1a; margin-bottom: 10px;">
-                    ${saudacaoCasal}
+                    ${esc(saudacaoFinal)}
                 </p>
                 <p
                     style="font-family: var(--wedding-montserrat); font-size: 1.1rem; line-height: 1.8; color: #444; font-weight: 400;">
@@ -1084,7 +1093,7 @@ Entrega em até 45 dias.`;
                 <p style="margin-bottom: 20px;">Na Distinto, não começamos com ideias soltas. Começamos com clareza.</p>
 
                 <p style="margin-bottom: 20px;">
-                    Desenhamos três caminhos estratégicos para que a história de <strong>${esc(nomeCasal)}</strong> seja
+                    Desenhamos ${esc(String(d.qtd_caminhos ?? 'três'))} caminhos estratégicos para que a história de <strong>${esc(nomeCasal)}</strong> seja
                     preservada com a força e a verdade que merecem.
                 </p>
 
@@ -1221,11 +1230,11 @@ ${(!precoUnicoAtivo && (d.show_heritage ?? true) !== false) ? `
                 style="position: absolute; bottom: 0; left: 0; width: 140px; height: 80px; background: #dcdcdc;"></div>
             <h2 class="package-titulo"
                 style="font-family: var(--wedding-montserrat); font-size: 3.5rem; font-weight: 300; letter-spacing: 0.05em; color: #1a1a1a; text-transform: uppercase; line-height: 1.1; margin-bottom: 30px;">
-                EXPERIÊNCIA<br>HERITAGE
+                ${tituloSlide('heritage', 'EXPERIÊNCIA<br>HERITAGE')}
             </h2>
             <div style="font-family: var(--wedding-montserrat); font-size: 0.95rem; line-height: 1.6; color: #444;">
                 <p style="margin-bottom: 25px; font-weight: 400;">
-                    Para quem quer o registro mais completo possível. A gente não deixa passar nada, cuidando de cada detalhe para que a história da família de vocês comece com o registro que ela merece.
+                    ${introSlide('heritage', 'Para quem quer o registro mais completo possível. A gente não deixa passar nada, cuidando de cada detalhe para que a história da família de vocês comece com o registro que ela merece.')}
                 </p>
                 <ul style="list-style: none; padding: 0; margin-bottom: 30px;">
 ${linhasH.filter((l) => !vazio(l)).map((linha) => `                    <li style="margin-bottom: 12px; position: relative; padding-left: 20px;">
@@ -1235,7 +1244,7 @@ ${linhasH.filter((l) => !vazio(l)).map((linha) => `                    <li style
 ${renderItensPersonalizadosCasamento(itensPersonalizados.heritage)}
                 </ul>
                 <p style="font-style: italic; color: #333; font-size: 1.1rem; margin-bottom: 25px;">
-                    Investimento: ${d.valor_heritage ? fmt(d.valor_heritage) : 'R$ 7.900,00'}
+                    ${investimentoSlide('heritage', `Investimento: ${d.valor_heritage ? fmt(d.valor_heritage) : 'R$ 7.900,00'}`)}
                 </p>
 
 ${hasUpgradesH ? `
@@ -1276,12 +1285,12 @@ ${(!precoUnicoAtivo && (d.show_cinematic ?? true) !== false) ? `
 
             <h2 class="package-titulo"
                 style="font-family: var(--wedding-montserrat); font-size: 3.5rem; font-weight: 300; letter-spacing: 0.05em; color: #1a1a1a; text-transform: uppercase; line-height: 1.1; margin-bottom: 25px;">
-                EXPERIÊNCIA<br>CINEMATIC
+                ${tituloSlide('cinematic', 'EXPERIÊNCIA<br>CINEMATIC')}
             </h2>
 
             <div style="font-family: var(--wedding-montserrat); font-size: 0.95rem; line-height: 1.6; color: #444;">
                 <p style="margin-bottom: 20px; font-weight: 400;">
-                    O melhor da fotografia com a energia do vídeo atual. É um registro dinâmico, pensado para quem quer reviver o dia com a intensidade de um filme e compartilhar cada momento.
+                    ${introSlide('cinematic', 'O melhor da fotografia com a energia do vídeo atual. É um registro dinâmico, pensado para quem quer reviver o dia com a intensidade de um filme e compartilhar cada momento.')}
                 </p>
 
                 <ul style="list-style: none; padding: 0; margin-bottom: 20px;">
@@ -1293,7 +1302,7 @@ ${renderItensPersonalizadosCasamento(itensPersonalizados.cinematic)}
                 </ul>
 
                 <p style="font-style: italic; color: #333; font-size: 1.1rem; margin-bottom: 25px;">
-                    Investimento: ${d.valor_cinematic ? fmt(d.valor_cinematic) : 'R$ 4.500,00'}
+                    ${investimentoSlide('cinematic', `Investimento: ${d.valor_cinematic ? fmt(d.valor_cinematic) : 'R$ 4.500,00'}`)}
                 </p>
 
 ${hasUpgradesC ? `
@@ -1368,12 +1377,11 @@ ${(!precoUnicoAtivo && (d.show_essencial ?? true) !== false) ? `
                 style="position: absolute; bottom: 0; left: 0; width: 140px; height: 80px; background: #dcdcdc;"></div>
             <h2 class="package-titulo"
                 style="font-family: var(--wedding-montserrat); font-size: 3.5rem; font-weight: 300; letter-spacing: 0.05em; color: #1a1a1a; text-transform: uppercase; line-height: 1.1; margin-bottom: 25px;">
-                REGISTRO<br>ESSENCIAL
+                ${tituloSlide('essencial', 'REGISTRO<br>ESSENCIAL')}
             </h2>
             <div style="font-family: var(--wedding-montserrat); font-size: 0.95rem; line-height: 1.5; color: #444;">
                 <p style="margin-bottom: 20px; font-weight: 400;">
-                    Um registro focado estritamente no protocolo, ideal para cerimônias curtas e objetivas que exigem um
-                    olhar profissional sobre os momentos principais.
+                    ${introSlide('essencial', 'Um registro focado estritamente no protocolo, ideal para cerimônias curtas e objetivas que exigem um olhar profissional sobre os momentos principais.')}
                 </p>
                 <ul style="list-style: none; padding: 0; margin-bottom: 20px;">
 ${linhasE.filter((l) => !vazio(l)).map((linha) => `                    <li style="margin-bottom: 10px; position: relative; padding-left: 20px;">
@@ -1383,7 +1391,7 @@ ${linhasE.filter((l) => !vazio(l)).map((linha) => `                    <li style
 ${renderItensPersonalizadosCasamento(itensPersonalizados.essencial)}
                 </ul>
                 <p style="font-style: italic; color: #333; font-size: 1.1rem; margin-bottom: 25px;">
-                    Investimento: ${d.valor_essencial ? fmt(d.valor_essencial) : 'R$ 2.800,00'}
+                    ${investimentoSlide('essencial', `Investimento: ${d.valor_essencial ? fmt(d.valor_essencial) : 'R$ 2.800,00'}`)}
                 </p>
 
 ${hasUpgradesE ? `
@@ -1446,7 +1454,7 @@ ${!precoUnicoAtivo ? `
                 <!-- Heritage & Cinematic -->
                 <div style="flex: 1; background: #e8e6e3; padding: 25px 30px; text-align: left; border-radius: 2px;">
                     <p style="font-family: var(--wedding-montserrat); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; color: #1a1a1a; text-transform: uppercase; margin-bottom: 10px;">
-                        Para Experiência Heritage & Experiência Cinematic
+                        ${esc(String(d.rotulo_condicoes_heritage_cinematic ?? 'Para Experiência Heritage & Experiência Cinematic'))}
                     </p>
                     <p style="font-family: var(--wedding-montserrat); font-size: 0.85rem; line-height: 1.6; color: #555; margin: 0;">
                         ${esc(condHC_slide)}
@@ -1456,7 +1464,7 @@ ${!precoUnicoAtivo ? `
                 <!-- Essencial -->
                 <div style="flex: 1; background: #e8e6e3; padding: 25px 30px; text-align: left; border-radius: 2px;">
                     <p style="font-family: var(--wedding-montserrat); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; color: #1a1a1a; text-transform: uppercase; margin-bottom: 10px;">
-                        Para o Registro Essencial
+                        ${esc(String(d.rotulo_condicoes_essencial ?? 'Para o Registro Essencial'))}
                     </p>
                     <p style="font-family: var(--wedding-montserrat); font-size: 0.85rem; line-height: 1.6; color: #555; margin: 0;">
                         ${esc(condE_slide)}
