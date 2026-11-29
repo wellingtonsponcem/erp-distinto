@@ -102,7 +102,7 @@ export function render(ctx: SlideCtx): string {
   const nomeNoivaSimples = nomeNoiva.trim().split(' ')[0] || '';
   const nomeNoivoSimples = nomeNoivo.trim().split(' ')[0] || '';
   const nomesWA = (nomeNoivaSimples && nomeNoivoSimples) ? `${nomeNoivaSimples} e ${nomeNoivoSimples}` : nomeCasal;
-  const mensagemWA = ctx.mensagemWA ?? `Olá Wellington! Ficamos encantados com a proposta do nosso casamento (${nomesWA}). Gostaríamos de conversar para alinhar os detalhes e dar o próximo passo! ✨`;
+  const mensagemWA = !vazio(d.mensagem_whatsapp) ? String(d.mensagem_whatsapp) : ctx.mensagemWA || `Olá Wellington! Ficamos encantados com a proposta do nosso casamento (${nomesWA}). Gostaríamos de conversar para alinhar os detalhes e dar o próximo passo! ✨`;
 
   let depoimento01Texto = 'Foi a melhor escolha que fizemos. Eles capturaram a essência do nosso dia de uma forma que nunca imaginamos.';
   let depoimento01Autor = 'Fernanda & Thiago';
