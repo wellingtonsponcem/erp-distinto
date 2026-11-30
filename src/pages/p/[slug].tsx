@@ -16,7 +16,7 @@ import { render as renderFilmmaker } from '@/lib/propostas/templates/filmmaker';
 import { render as renderQuinze } from '@/lib/propostas/templates/quinze';
 import { render as renderSite } from '@/lib/propostas/templates/site';
 import { LgpdConsent } from '@/components/LgpdConsent';
-import DOMPurify from 'isomorphic-dompurify';
+import { sanitizarProposta } from '@/lib/sanitize';
 
 const MESES_PT: Record<string, string> = {
   '1': 'JANEIRO', '2': 'FEVEREIRO', '3': 'MARÇO', '4': 'ABRIL', '5': 'MAIO', '6': 'JUNHO',
@@ -220,11 +220,7 @@ ${upgradesHtml}
 /** Injeta HTML sanitizado (anti-XSS) e re-executa eventuais <script> após o hydration. */
 function Injected({ html, isSite }: { html: string; isSite?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const sanitized = DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: ['div','section','p','h1','h2','h3','h4','h5','span','a','img','ul','ol','li','br','hr','strong','em','u','b','i','style','button','svg','path','g','circle','rect','picture','source','link','header','main','aside','script'],
-    ALLOWED_ATTR: ['style','class','src','href','alt','id','data-*','width','height','viewBox','fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','crossorigin','rel','media','srcset','onclick','target','d','onerror','xmlns','fill-rule','clip-rule','stroke-dasharray','stroke-dashoffset','transform','cx','cy','r','x','y','rx','ry','points','x1','y1','x2','y2'],
-    ALLOW_UNKNOWN_PROTOCOLS: false,
-  });
+  const sanitized = sanitizarProposta(html);
 
   useEffect(() => {
     const container = ref.current;

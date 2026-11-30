@@ -12,12 +12,12 @@
     "@getbrevo/brevo": "^2.2.0",
     "@google/generative-ai": "^0.22.0",
     "@neondatabase/serverless": "^0.10.4",
+    "@types/sanitize-html": "^2.16.2",
     "axios": "^1.7.9",
     "bcryptjs": "^3.0.2",
     "cookie": "^1.0.2",
     "dompurify": "^3.4.14",
     "dotenv": "^16.4.7",
-    "isomorphic-dompurify": "^3.23.0",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^1.31.0",
     "mysql2": "^3.23.3",
@@ -25,7 +25,8 @@
     "pdfkit": "^0.16.0",
     "pg": "^8.13.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "sanitize-html": "^2.18.2"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
