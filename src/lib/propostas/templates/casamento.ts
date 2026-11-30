@@ -82,6 +82,23 @@ export function render(ctx: SlideCtx): string {
   const capaCasalHtml = !vazio(d.capa_casal)
     ? nl2br(esc(mbUpper(String(d.capa_casal))))
     : `${mbUpper(primeiroNomeNoivo)} &<br>${mbUpper(primeiroNomeNoiva)}`;
+  // 4º integrante da equipe: padrão Gabryel; a proposta pode trocar por outra pessoa (dados.equipe_4).
+  const eq4: any = (d.equipe_4 && typeof d.equipe_4 === 'object') ? d.equipe_4 : null;
+  const eq4Nome = eq4 && !vazio(eq4.nome) ? String(eq4.nome) : 'Gabryel Oliveira';
+  const eq4Cargo = eq4 ? String(eq4.cargo ?? '') : 'O Contador de Instantes';
+  const eq4Foto = eq4 ? String(eq4.foto ?? '') : raizUrl('/imagens-proposta-casamento/foto-section-16-gabriel.png');
+  const eq4FotoHtml = eq4Foto
+    ? `<img src="${esc(eq4Foto)}" style="width: 100%; height: 100%; object-fit: cover;">`
+    : `<div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #1a1a1a; color: #fff; font-family: var(--wedding-montserrat); font-size: 3rem; font-weight: 300; letter-spacing: 0.1em;">${esc(mbUpper(eq4Nome.trim().charAt(0)))}</div>`;
+  const quartoMembroEquipe = `<div class="reveal-item team-item" style="flex: 1; text-align: center;">
+                <div style="width: 100%; aspect-ratio: 1/1; overflow: hidden; margin-bottom: 20px; border-radius: 2px;">
+                    ${eq4FotoHtml}
+                </div>
+                <h4 style="font-family: var(--wedding-montserrat); font-size: 1.1rem; font-weight: 700; color: #1a1a1a; margin-bottom: 5px;">
+                    ${esc(eq4Nome)}</h4>
+                <p style="font-family: var(--wedding-montserrat); font-size: 0.85rem; color: #666; font-style: italic;">
+                    ${esc(eq4Cargo)}</p>
+            </div>`;
   const saudacaoFinal = !vazio(d.saudacao) ? String(d.saudacao) : saudacaoCasal;
   const tituloSlide = (id: string, padrao: string) => (!vazio(d['titulo_' + id]) ? nl2br(esc(String(d['titulo_' + id]))) : padrao);
   const introSlide = (id: string, padrao: string) => (!vazio(d['intro_' + id]) ? esc(String(d['intro_' + id])) : padrao);
@@ -2017,18 +2034,7 @@ ${(ctx.planosWedding ?? []).map((p) => `                <div id="plan-${p.id}" c
                     A Curadora da Verdade</p>
             </div>
 
-            <!-- Gabryel -->
-            <div class="reveal-item team-item" style="flex: 1; text-align: center;">
-                <div style="width: 100%; aspect-ratio: 1/1; overflow: hidden; margin-bottom: 20px; border-radius: 2px;">
-                    <img src="${raizUrl('/imagens-proposta-casamento/foto-section-16-gabriel.png')}"
-                        style="width: 100%; height: 100%; object-fit: cover;">
-                </div>
-                <h4
-                    style="font-family: var(--wedding-montserrat); font-size: 1.1rem; font-weight: 700; color: #1a1a1a; margin-bottom: 5px;">
-                    Gabryel Oliveira</h4>
-                <p style="font-family: var(--wedding-montserrat); font-size: 0.85rem; color: #666; font-style: italic;">
-                    O Contador de Instantes</p>
-            </div>
+            ${quartoMembroEquipe}
 
         </div>
     </section>
