@@ -159,6 +159,7 @@ window.exportCurrentProposalPDFHtml2pdf = async function() {
     const stage = document.createElement('div');
     stage.className = 'pdf-export-stage';
     const clone = source.cloneNode(true);
+    prepararCloneParaPdf(clone);
 
     clone.querySelectorAll('script, .no-print, #slide-pacote, #plan-modal, .export-modal, .fixed-section-title').forEach(el => el.remove());
     const pages = Array.from(clone.querySelectorAll('.proposal-page, .slide'));
@@ -217,7 +218,28 @@ window.exportCurrentProposalPDFHtml2pdf = async function() {
 
 window.exportCurrentProposalPDF = window.exportCurrentProposalPDFHtml2pdf;
 
+/**
+ * As fotos da proposta usam loading="lazy" (velocidade no celular). Antes de exportar o PDF,
+ * força o carregamento de todas e espera terminarem (máx. 20 s) para nenhuma sair em branco.
+ */
+async function carregarTodasImagens(raiz) {
+    const imgs = Array.from((raiz || document).querySelectorAll('img'));
+    imgs.forEach(img => { img.loading = 'eager'; });
+    const pendentes = imgs.filter(img => !img.complete).map(img => new Promise(ok => {
+        img.addEventListener('load', ok, { once: true });
+        img.addEventListener('error', ok, { once: true });
+    }));
+    await Promise.race([Promise.all(pendentes), new Promise(ok => setTimeout(ok, 20000))]);
+}
+
+/** Clone usado no PDF: fotos sem lazy-load e textos animados já visíveis. */
+function prepararCloneParaPdf(clone) {
+    clone.querySelectorAll('img').forEach(img => { img.loading = 'eager'; });
+    clone.querySelectorAll('.reveal-item').forEach(el => el.classList.add('active'));
+}
+
 window.exportPDF = async function() {
+    await carregarTodasImagens(document.querySelector('.proposal-wrapper'));
     if (!window.PROPOSTA_SLUG) {
         return window.exportCurrentProposalPDF();
     }
@@ -457,6 +479,7 @@ window.exportCurrentProposalPDF = async function() {
     const stage = document.createElement('div');
     stage.className = 'pdf-export-stage';
     const clone = source.cloneNode(true);
+    prepararCloneParaPdf(clone);
     clone.querySelectorAll('script, .no-print, #slide-pacote, #plan-modal, .export-modal, .fixed-section-title').forEach(el => el.remove());
 
     const pages = Array.from(clone.querySelectorAll('.proposal-page, .slide'));

@@ -15,7 +15,7 @@ const ATTRS_PROPOSTA = [
   'style', 'class', 'src', 'href', 'alt', 'id', 'data-*', 'width', 'height', 'viewbox', 'viewBox', 'fill', 'stroke',
   'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'crossorigin', 'rel', 'media', 'srcset', 'onclick', 'target',
   'd', 'onerror', 'xmlns', 'fill-rule', 'clip-rule', 'stroke-dasharray', 'stroke-dashoffset', 'transform', 'cx', 'cy',
-  'r', 'x', 'y', 'rx', 'ry', 'points', 'x1', 'y1', 'x2', 'y2',
+  'r', 'x', 'y', 'rx', 'ry', 'points', 'x1', 'y1', 'x2', 'y2', 'sizes', 'loading', 'decoding', 'fetchpriority',
 ];
 
 /** HTML das propostas públicas (gerado pelos templates do servidor). Mantém os scripts dos templates. */

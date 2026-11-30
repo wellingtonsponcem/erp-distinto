@@ -345,7 +345,7 @@ Entrega em até 45 dias.`;
     .reveal-item {
         opacity: 0;
         transform: translateY(30px);
-        transition: all 1s cubic-bezier(0.21, 1, 0.36, 1);
+        transition: opacity 0.8s cubic-bezier(0.21, 1, 0.36, 1), transform 0.8s cubic-bezier(0.21, 1, 0.36, 1);
     }
 
     .reveal-item.active {
@@ -385,8 +385,20 @@ Entrega em até 45 dias.`;
     }
 
     @media (max-width: 768px) {
+        /* No celular as seções são mais altas que a tela: sem "ímã" de rolagem nem rolagem animada. */
+        .type-casamento .proposal-wrapper {
+            scroll-snap-type: none !important;
+            scroll-behavior: auto !important;
+        }
+
         .slide {
             padding: 40px 20px;
+            scroll-snap-align: none !important;
+        }
+
+        /* Faixa de foto de "Como enxergamos": no celular a proporção 343/68 virava uma tira de 74 px. */
+        .missao-visao-img-box {
+            aspect-ratio: 16 / 9 !important;
         }
 
         h1 {
@@ -1019,7 +1031,7 @@ Entrega em até 45 dias.`;
         </div>
 
         <!-- Base: Imagem -->
-        <div style="width: 100%; aspect-ratio: 343/68; position: relative; overflow: hidden; background: #eee;">
+        <div class="missao-visao-img-box" style="width: 100%; aspect-ratio: 343/68; position: relative; overflow: hidden; background: #eee;">
             <img src="${raizUrl('/imagens-proposta-casamento/foto-section-03.jpg')}"
                 style="width: 100%; height: 100%; object-fit: cover;">
         </div>
@@ -1209,12 +1221,8 @@ ${(!precoUnicoAtivo && (d.show_heritage ?? true) !== false) ? `
         style="padding: 0; background: #fff; display: flex; flex-direction: row; overflow: hidden; position: relative; height: 100vh; width: 100%;">
         <!-- Lado Esquerdo: Imagem -->
         <div class="package-img-col" style="flex: 1; height: 100%;">
-            <picture>
-                <source media="(max-width: 768px)"
-                    srcset="${raizUrl('/imagens-proposta-casamento/foto-section-07-mobile.png')}">
-                <img src="${raizUrl('/imagens-proposta-casamento/foto-section-07.png')}"
-                    style="width: 100%; height: 100%; object-fit: cover;">
-            </picture>
+            <img src="${raizUrl('/imagens-proposta-casamento/foto-section-07.png')}"
+                style="width: 100%; height: 100%; object-fit: cover;">
         </div>
         <!-- Lado Direito: Detalhes -->
         <div class="package-text-col"
@@ -2201,5 +2209,23 @@ ${(ctx.planosWedding ?? []).map((p) => `                <div id="plan-${p.id}" c
 </div>
 `);
 
-  return parts.join('');
+  return otimizarImagens(parts.join(''));
+}
+
+/**
+ * Troca as fotos originais (PNG/JPG de até 15 MB) pelas versões WebP de
+ * /imagens-proposta-casamento/otimizadas (800 px para celular, 1600 px para telas grandes)
+ * e adia o carregamento das fotos que estão fora da primeira tela.
+ */
+function otimizarImagens(html: string): string {
+  let indice = 0;
+  const reImg = /<img src="([^"]*\/imagens-proposta-casamento\/)([^"\/]+)\.(?:png|jpe?g)"/g;
+  const comImg = html.replace(reImg, (_m, base: string, nome: string) => {
+    const primeira = indice++ < 2;
+    const v = (w: number) => `${base}otimizadas/${nome}-${w}.webp`;
+    return `<img src="${v(1600)}" srcset="${v(800)} 800w, ${v(1600)} 1600w" sizes="100vw"`
+      + (primeira ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async"';
+  });
+  const reSource = /srcset="([^"]*\/imagens-proposta-casamento\/)([^"\/]+)\.(?:png|jpe?g)"/g;
+  return comImg.replace(reSource, (_m, base: string, nome: string) => `srcset="${base}otimizadas/${nome}-800.webp"`);
 }
