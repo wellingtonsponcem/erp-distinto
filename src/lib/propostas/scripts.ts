@@ -280,30 +280,33 @@ export function investimentoScript(ctx: InvestimentoCtx): string {
 export function casamentoClosingScript(): string {
   return `
     if (window.lucide) lucide.createIcons();
+    else window.addEventListener('load', () => { if (window.lucide) lucide.createIcons(); });
 
-    document.addEventListener('DOMContentLoaded', () => {
+    // Este script é injetado pelo React depois do DOMContentLoaded: roda já se o documento estiver pronto.
+    // A guarda evita registrar tudo duas vezes (o componente reinjeta o script após 300 ms).
+    (function (run) {
+        if (window.__casamentoClosingInit) return;
+        window.__casamentoClosingInit = true;
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+        else run();
+    })(() => {
 
-        const observerOptions = {
-            threshold: 0.1,
-            rootMargin: '0px 0px -50px 0px'
-        };
+        const revelarTodos = () => document.querySelectorAll('.reveal-item').forEach(item => item.classList.add('active'));
 
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const items = entry.target.querySelectorAll('.reveal-item');
-                    items.forEach((item, index) => {
-                        setTimeout(() => {
-                            item.classList.add('active');
-                        }, index * 150);
-                    });
-                }
-            });
-        }, observerOptions);
+        if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            revelarTodos();
+        } else {
+            // Observa cada item (não o slide inteiro): no celular os slides são bem mais altos que a tela.
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (!entry.isIntersecting) return;
+                    entry.target.classList.add('active');
+                    observer.unobserve(entry.target);
+                });
+            }, { threshold: 0, rootMargin: '0px 0px 15% 0px' });
 
-        document.querySelectorAll('.slide').forEach(slide => {
-            observer.observe(slide);
-        });
+            document.querySelectorAll('.reveal-item').forEach(item => observer.observe(item));
+        }
 
         document.addEventListener('contextmenu', (e) => {
             if (e.target.tagName === 'IMG') {

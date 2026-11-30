@@ -337,10 +337,11 @@ export default function PublicProposalPage(props: PageProps) {
         />
         <link rel="stylesheet" href={raizUrl('/assets/css/propostas.css')} />
         <link rel="stylesheet" href={raizUrl('/assets/css/propostas-mobile.css')} />
-        <script src="https://unpkg.com/lucide@latest"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+        {/* defer: nenhum destes bloqueia a primeira pintura (os de PDF só são usados ao exportar). */}
+        <script defer src="https://unpkg.com/lucide@1.84.0/dist/umd/lucide.min.js"></script>
+        <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+        <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+        <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
         <script dangerouslySetInnerHTML={{ __html: publicInlineScript(slug, isCasamento) }} />
       </Head>
 
@@ -427,7 +428,7 @@ export default function PublicProposalPage(props: PageProps) {
         </div>
       </div>
 
-      <script src={raizUrl('/assets/js/propostas.js') + '?v=pdf-canvas-3'}></script>
+      <script src={raizUrl('/assets/js/propostas.js') + '?v=pdf-canvas-4'}></script>
 
       {/* LGPD COOKIE & PRIVACY BANNER */}
       <LgpdConsent showCheckboxField={false} />
