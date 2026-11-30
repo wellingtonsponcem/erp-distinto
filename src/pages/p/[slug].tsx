@@ -125,12 +125,16 @@ interface PageProps {
 
 /** HTML do modal de escolha de pacote do p.php (linhas 291-372), verbatim. */
 function planModalHtml(c: CasamentoProps): string {
-  const planos = [
-    { key: 'heritage', label: 'Experiência Heritage', valor: c.mPHeritage, cond: c.condHC },
-    { key: 'cinematic', label: 'Experiência Cinematic', valor: c.mPCinematic, cond: c.condHC },
-    { key: 'essencial', label: 'Registro Essencial', valor: c.mPEssencial, cond: c.condE },
-  ];
-  const upgrades = [
+  // Proposta com pacotes próprios: usa só eles, sem os planos e upgrades do catálogo.
+  const personalizados = (c.planosWedding || []).filter((p: any) => p.condicoes !== undefined);
+  const planos = personalizados.length > 0
+    ? personalizados.map((p: any) => ({ key: p.id, label: p.nome, valor: p.preco_venda, cond: p.condicoes || c.condHC }))
+    : [
+        { key: 'heritage', label: 'Experiência Heritage', valor: c.mPHeritage, cond: c.condHC },
+        { key: 'cinematic', label: 'Experiência Cinematic', valor: c.mPCinematic, cond: c.condHC },
+        { key: 'essencial', label: 'Registro Essencial', valor: c.mPEssencial, cond: c.condE },
+      ];
+  const upgrades = personalizados.length > 0 ? [] : [
     { key: 'boudoir', label: 'Boudoir da Noiva', valor: c.mPBoudoir },
     { key: 'prewedding', label: 'Ensaio Pré-Wedding', valor: c.mPPrewedding },
   ];

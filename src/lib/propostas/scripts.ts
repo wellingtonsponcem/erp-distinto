@@ -34,7 +34,7 @@ export function investimentoScript(ctx: InvestimentoCtx): string {
 
   const presets: any = {};
   for (const p of planosWedding || []) {
-    const cond = p.id === 'heritage' || p.id === 'cinematic' ? condHC : condE;
+    const cond = p.condicoes || (p.id === 'heritage' || p.id === 'cinematic' ? condHC : condE);
     let servicos: any = {};
     if (p.itens_json && typeof p.itens_json === 'object') {
       servicos = p.itens_json;
