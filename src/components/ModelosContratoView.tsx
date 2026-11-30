@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import DOMPurify from 'isomorphic-dompurify';
+import DOMPurify from 'dompurify';
 
 const safeFetchJson = async (url: string, options?: RequestInit) => {
   try {
