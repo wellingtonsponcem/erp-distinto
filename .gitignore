@@ -32,3 +32,10 @@ modelos_propostas_pdf
 
 .vercel
 .preview/
+
+# Arquivos de clientes e dados locais — nunca versionar
+/*.pdf
+/*.docx
+/*.sqlite
+api/scratch/
+/debug_*.php
