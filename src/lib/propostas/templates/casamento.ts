@@ -153,6 +153,16 @@ Edição Especial: Curadoria de fotos com tratamento Distinto.
 Entrega em até 45 dias.`;
 
   const precoUnicoAtivo = false;
+  // Pacotes visíveis nesta proposta (flags show_*) — usados na página 06 e nos cards de condições (página 10.5)
+  const mostraHeritage = (d.show_heritage ?? true) !== false;
+  const mostraCinematic = (d.show_cinematic ?? true) !== false;
+  const mostraEssencial = (d.show_essencial ?? true) !== false;
+  const qtdCaminhos = (mostraHeritage ? 1 : 0) + (mostraCinematic ? 1 : 0) + (mostraEssencial ? 1 : 0);
+  const textoCaminhos = !vazio(d.qtd_caminhos)
+    ? `${esc(String(d.qtd_caminhos))} caminhos estratégicos`
+    : qtdCaminhos === 0 ? 'nenhum caminho estratégico'
+    : qtdCaminhos === 1 ? 'um caminho estratégico'
+    : `${qtdCaminhos === 3 ? 'três' : 'dois'} caminhos estratégicos`;
   const precoUnicoTitulo = String(d.preco_unico_titulo ?? 'Proposta Consolidada').trim() || 'Proposta Consolidada';
   const precoUnicoValor = d.preco_unico_valor ?? '';
   const precoUnicoItens = itensParaArray(d.preco_unico_itens ?? '');
@@ -1122,7 +1132,7 @@ Entrega em até 45 dias.`;
                 <p style="margin-bottom: 20px;">Na Distinto, não começamos com ideias soltas. Começamos com clareza.</p>
 
                 <p style="margin-bottom: 20px;">
-                    Desenhamos ${esc(String(d.qtd_caminhos ?? 'três'))} caminhos estratégicos para que a história de <strong>${esc(nomeCasal)}</strong> seja
+                    Desenhamos ${textoCaminhos} para que a história de <strong>${esc(nomeCasal)}</strong> seja
                     preservada com a força e a verdade que merecem.
                 </p>
 
@@ -1473,9 +1483,10 @@ ${((d.include_boudoir_essencial ?? d.include_boudoir ?? false) !== false) ? `   
                 </p>
             </div>
 
-${!precoUnicoAtivo ? `
+${!precoUnicoAtivo && (mostraHeritage || mostraCinematic || mostraEssencial) ? `
             <!-- Cards de Condições -->
             <div class="reveal-item investimento-cards" style="display: flex; gap: 20px; width: 100%; max-width: 800px;">
+                ${(mostraHeritage || mostraCinematic) ? `
                 <!-- Heritage & Cinematic -->
                 <div style="flex: 1; background: #e8e6e3; padding: 25px 30px; text-align: left; border-radius: 2px;">
                     <p style="font-family: var(--wedding-montserrat); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; color: #1a1a1a; text-transform: uppercase; margin-bottom: 10px;">
@@ -1484,8 +1495,8 @@ ${!precoUnicoAtivo ? `
                     <p style="font-family: var(--wedding-montserrat); font-size: 0.85rem; line-height: 1.6; color: #555; margin: 0;">
                         ${esc(condHC_slide)}
                     </p>
-                </div>
-
+                </div>` : ''}
+                ${mostraEssencial ? `
                 <!-- Essencial -->
                 <div style="flex: 1; background: #e8e6e3; padding: 25px 30px; text-align: left; border-radius: 2px;">
                     <p style="font-family: var(--wedding-montserrat); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; color: #1a1a1a; text-transform: uppercase; margin-bottom: 10px;">
@@ -1494,7 +1505,7 @@ ${!precoUnicoAtivo ? `
                     <p style="font-family: var(--wedding-montserrat); font-size: 0.85rem; line-height: 1.6; color: #555; margin: 0;">
                         ${esc(condE_slide)}
                     </p>
-                </div>
+                </div>` : ''}
             </div>
 ` : ''}
         </div>

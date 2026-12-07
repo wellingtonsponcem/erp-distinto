@@ -154,6 +154,11 @@ export async function initTables() {
     try { await p.query(`ALTER TABLE lancamentos ADD COLUMN asaas_payment_id VARCHAR(100);`); } catch (e) {}
     try { await p.query(`ALTER TABLE lancamentos ADD COLUMN forma_pagamento VARCHAR(50);`); } catch (e) {}
     try { await p.query(`ALTER TABLE lancamentos ADD COLUMN ofx_fitid VARCHAR(100);`); } catch (e) {}
+    // Migração CRM — vínculos financeiros com cliente/fornecedor
+    try { await p.query(`ALTER TABLE lancamentos ADD COLUMN cliente_id VARCHAR(32) NULL;`); } catch (e) {}
+    try { await p.query(`ALTER TABLE lancamentos ADD COLUMN fornecedor_id VARCHAR(32) NULL;`); } catch (e) {}
+    try { await p.query(`CREATE INDEX idx_lancamentos_cliente_id ON lancamentos (cliente_id);`); } catch (e) {}
+    try { await p.query(`CREATE INDEX idx_lancamentos_fornecedor_id ON lancamentos (fornecedor_id);`); } catch (e) {}
 
     // 7. Pastas de Propostas
     await p.query(`
@@ -191,6 +196,10 @@ export async function initTables() {
     try { await p.query(`ALTER TABLE propostas ADD COLUMN dados_json LONGTEXT;`); } catch (e) {}
     try { await p.query(`ALTER TABLE propostas ADD COLUMN criado_em DATETIME DEFAULT CURRENT_TIMESTAMP;`); } catch (e) {}
     try { await p.query(`ALTER TABLE propostas ADD COLUMN valor_total DECIMAL(15,2) DEFAULT 0.00;`); } catch (e) {}
+    // Migração CRM (antes só existia em setup/migration_crm.php — executada manualmente)
+    try { await p.query(`ALTER TABLE propostas ADD COLUMN oportunidade_id VARCHAR(32) NULL;`); } catch (e) {}
+    try { await p.query(`CREATE INDEX idx_propostas_cliente_id ON propostas (cliente_id);`); } catch (e) {}
+    try { await p.query(`CREATE INDEX idx_propostas_oportunidade_id ON propostas (oportunidade_id);`); } catch (e) {}
 
     // 9. Contratos Comerciais
     await p.query(`
@@ -334,6 +343,34 @@ export async function initTables() {
       try { await p.query(`ALTER TABLE ${tbl} ADD COLUMN tenant_id VARCHAR(64) NULL;`); } catch (e) {}
     }
     // Histórico já serve como audit log (propostas_historico)
+
+    // 16. CRM — oportunidades e fornecedores (antes só em setup/migration_crm.php)
+    await p.query(`
+      CREATE TABLE IF NOT EXISTS oportunidades (
+        id VARCHAR(32) NOT NULL PRIMARY KEY,
+        cliente_id VARCHAR(32) NULL,
+        nome VARCHAR(255) NOT NULL,
+        valor_estimado DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+        etapa VARCHAR(50) NOT NULL DEFAULT 'novo',
+        previsao DATE NULL,
+        responsavel VARCHAR(255),
+        descricao TEXT,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+    await p.query(`
+      CREATE TABLE IF NOT EXISTS fornecedores (
+        id VARCHAR(32) NOT NULL PRIMARY KEY,
+        nome VARCHAR(255) NOT NULL,
+        contato VARCHAR(255),
+        telefone VARCHAR(50),
+        email VARCHAR(255),
+        categoria VARCHAR(100),
+        observacao TEXT,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
 
   } catch (err: any) {
     console.error('Erro ao inicializar tabelas MySQL:', err.message);

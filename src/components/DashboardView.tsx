@@ -5,6 +5,7 @@ export const DashboardView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saldoAsaas, setSaldoAsaas] = useState<number | null>(null);
   const [asaasConfigurado, setAsaasConfigurado] = useState<boolean>(false);
+  const [metricas, setMetricas] = useState({ clientes: 0, fornecedores: 0, oportunidades: 0, propostas: 0 });
 
   // Filtro de período da tabela do Dashboard (Padrão: 'semana')
   const [filtroPeriodo, setFiltroPeriodo] = useState<'semana' | 'mes' | 'todos'>('semana');
@@ -40,6 +41,20 @@ export const DashboardView: React.FC = () => {
           setAsaasConfigurado(true);
         } else {
           setAsaasConfigurado(false);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/dashboard/metricas')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && typeof data === 'object' && !data.erro) {
+          setMetricas({
+            clientes: Number(data.clientes) || 0,
+            fornecedores: Number(data.fornecedores) || 0,
+            oportunidades: Number(data.oportunidades) || 0,
+            propostas: Number(data.propostas) || 0,
+          });
         }
       })
       .catch(() => {});
@@ -205,7 +220,7 @@ export const DashboardView: React.FC = () => {
               <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Clientes Cadastrados</span>
               <div className="flex items-baseline justify-between mt-auto">
                 <span className="text-3xl font-extrabold text-white group-hover:scale-105 transition-transform font-sans">
-                  3
+                  {metricas.clientes}
                 </span>
                 <span className="material-symbols-outlined text-zinc-600 text-3xl leading-none">groups</span>
               </div>
@@ -216,7 +231,7 @@ export const DashboardView: React.FC = () => {
               <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Fornecedores</span>
               <div className="flex items-baseline justify-between mt-auto">
                 <span className="text-3xl font-extrabold text-white group-hover:scale-105 transition-transform font-sans">
-                  2
+                  {metricas.fornecedores}
                 </span>
                 <span className="material-symbols-outlined text-zinc-600 text-3xl leading-none">inventory_2</span>
               </div>
@@ -227,7 +242,7 @@ export const DashboardView: React.FC = () => {
               <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Oportunidades</span>
               <div className="flex items-baseline justify-between mt-auto">
                 <span className="text-3xl font-extrabold text-amber-400 group-hover:scale-105 transition-transform font-sans">
-                  4
+                  {metricas.oportunidades}
                 </span>
                 <span className="material-symbols-outlined text-amber-500/50 text-3xl leading-none">rocket_launch</span>
               </div>
@@ -238,7 +253,7 @@ export const DashboardView: React.FC = () => {
               <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Total Propostas</span>
               <div className="flex items-baseline justify-between mt-auto">
                 <span className="text-3xl font-extrabold text-white group-hover:scale-105 transition-transform font-sans">
-                  5
+                  {metricas.propostas}
                 </span>
                 <span className="material-symbols-outlined text-zinc-600 text-3xl leading-none">request_quote</span>
               </div>
