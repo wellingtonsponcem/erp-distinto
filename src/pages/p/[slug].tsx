@@ -477,10 +477,18 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
       const nomeNoiva = String(dados.nome_noiva || '');
       const mNomeCasal = (nomeNoiva && nomeNoivo) ? `${nomeNoiva} & ${nomeNoivo}` : cliente;
 
-      const servicosRows = await query(`SELECT id, nome, preco_venda, tipo FROM servicos WHERE categoria='wedding' AND ativo=1`);
+      // Proposta congelada: usa o catálogo (planos e extras) do momento em que foi criada,
+      // para que mudanças de preço no catálogo não alterem propostas já enviadas.
+      const congelado = dados.catalogo_congelado && typeof dados.catalogo_congelado === 'object' ? dados.catalogo_congelado : null;
+
+      const servicosRows = Array.isArray(congelado?.servicos)
+        ? congelado.servicos
+        : await query(`SELECT id, nome, preco_venda, tipo FROM servicos WHERE categoria='wedding' AND ativo=1`);
       const servicosWedding = buildServicosWedding(servicosRows);
 
-      const planosRows = await query(`SELECT * FROM servicos WHERE categoria='wedding' AND tipo='plano' AND ativo=1 ORDER BY preco_venda DESC`);
+      const planosRows = Array.isArray(congelado?.planos)
+        ? congelado.planos
+        : await query(`SELECT * FROM servicos WHERE categoria='wedding' AND tipo='plano' AND ativo=1 ORDER BY preco_venda DESC`);
       const planosWedding = buildPlanosWedding(planosRows, dados);
       const cond = buildCondicoesCasamento(dados);
 
