@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Shield, Gavel, X } from 'lucide-react';
 
 interface LgpdConsentProps {
   checkboxChecked?: boolean;
@@ -70,7 +71,7 @@ export const LgpdConsent: React.FC<LgpdConsentProps> = ({
         <div className="fixed bottom-0 inset-x-0 z-[9999] p-4 bg-zinc-950/95 border-t border-zinc-800 text-white backdrop-blur-md shadow-2xl transition-all">
           <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center space-x-3 text-xs text-zinc-300">
-              <span className="material-symbols-outlined text-[#c5a880] text-2xl shrink-0">shield</span>
+              <Shield className="w-6 h-6 text-[#c5a880] shrink-0" aria-hidden="true" />
               <p>
                 Utilizamos cookies e tecnologias necessárias para garantir a melhor experiência, navegação e segurança dos seus dados em nossas páginas públicas. Ao continuar navegando, você concorda com a nossa{' '}
                 <button
@@ -110,7 +111,7 @@ export const LgpdConsent: React.FC<LgpdConsentProps> = ({
             {/* Modal Header */}
             <div className="p-5 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/80">
               <div className="flex items-center space-x-2">
-                <span className="material-symbols-outlined text-[#c5a880]">gavel</span>
+                <Gavel className="w-5 h-5 text-[#c5a880]" aria-hidden="true" />
                 <h3 className="font-bold text-white text-base">Política de Privacidade & Proteção de Dados (LGPD)</h3>
               </div>
               <button
@@ -118,7 +119,7 @@ export const LgpdConsent: React.FC<LgpdConsentProps> = ({
                 onClick={() => setModalOpen(false)}
                 className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-xl transition"
               >
-                <span className="material-symbols-outlined text-lg leading-none">close</span>
+                <X className="w-[18px] h-[18px]" aria-label="Fechar" />
               </button>
             </div>
 

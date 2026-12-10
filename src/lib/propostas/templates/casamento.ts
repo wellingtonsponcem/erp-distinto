@@ -82,11 +82,11 @@ export function render(ctx: SlideCtx): string {
   const capaCasalHtml = !vazio(d.capa_casal)
     ? nl2br(esc(mbUpper(String(d.capa_casal))))
     : `${mbUpper(primeiroNomeNoivo)} &<br>${mbUpper(primeiroNomeNoiva)}`;
-  // 4º integrante da equipe: padrão Gabryel; a proposta pode trocar por outra pessoa (dados.equipe_4).
+  // 4º integrante da equipe: padrão Jonatan; a proposta pode trocar por outra pessoa (dados.equipe_4).
   const eq4: any = (d.equipe_4 && typeof d.equipe_4 === 'object') ? d.equipe_4 : null;
-  const eq4Nome = eq4 && !vazio(eq4.nome) ? String(eq4.nome) : 'Gabryel Oliveira';
-  const eq4Cargo = eq4 ? String(eq4.cargo ?? '') : 'O Contador de Instantes';
-  const eq4Foto = eq4 ? String(eq4.foto ?? '') : raizUrl('/imagens-proposta-casamento/foto-section-16-gabriel.png');
+  const eq4Nome = eq4 && !vazio(eq4.nome) ? String(eq4.nome) : 'Jonatan Santos';
+  const eq4Cargo = eq4 ? String(eq4.cargo ?? '') : 'O Guardião dos Encontros';
+  const eq4Foto = eq4 ? String(eq4.foto ?? '') : raizUrl('/imagens-proposta-casamento/foto-section-16-jonatan.jpg');
   const eq4FotoHtml = eq4Foto
     ? `<img src="${esc(eq4Foto)}" style="width: 100%; height: 100%; object-fit: cover;">`
     : `<div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #1a1a1a; color: #fff; font-family: var(--wedding-montserrat); font-size: 3rem; font-weight: 300; letter-spacing: 0.1em;">${esc(mbUpper(eq4Nome.trim().charAt(0)))}</div>`;
