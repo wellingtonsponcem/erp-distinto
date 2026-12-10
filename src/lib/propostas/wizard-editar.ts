@@ -1133,9 +1133,9 @@ window.proposta = function() {
                 } else {
                     // Valor do primeiro plano ativo/visível para termos algo no valor
                     let total = 0;
-                    if (this.showHeritage) total = parseFloat(this.valorHeritage) || parseFloat(this.baseHeritage) || 7900;
-                    else if (this.showCinematic) total = parseFloat(this.valorCinematic) || parseFloat(this.baseCinematic) || 4500;
-                    else if (this.showEssencial) total = parseFloat(this.valorEssencial) || parseFloat(this.baseEssencial) || 2800;
+                    if (this.showHeritage) total = parseFloat(this.valorHeritage) || parseFloat(this.baseHeritage) || 18900;
+                    else if (this.showCinematic) total = parseFloat(this.valorCinematic) || parseFloat(this.baseCinematic) || 11900;
+                    else if (this.showEssencial) total = parseFloat(this.valorEssencial) || parseFloat(this.baseEssencial) || 5900;
                     this.valorTotal = total;
                 }
             } else {
@@ -1226,11 +1226,11 @@ window.proposta = function() {
 
             let valorBase = 0;
             if (this.pacoteDadoAndamento === 'heritage') {
-                valorBase = parseFloat(this.valorHeritage) || parseFloat(this.baseHeritage) || 7900;
+                valorBase = parseFloat(this.valorHeritage) || parseFloat(this.baseHeritage) || 18900;
             } else if (this.pacoteDadoAndamento === 'cinematic') {
-                valorBase = parseFloat(this.valorCinematic) || parseFloat(this.baseCinematic) || 4500;
+                valorBase = parseFloat(this.valorCinematic) || parseFloat(this.baseCinematic) || 11900;
             } else if (this.pacoteDadoAndamento === 'essencial') {
-                valorBase = parseFloat(this.valorEssencial) || parseFloat(this.baseEssencial) || 2800;
+                valorBase = parseFloat(this.valorEssencial) || parseFloat(this.baseEssencial) || 5900;
             }
 
             let total = valorBase;

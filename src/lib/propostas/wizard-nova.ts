@@ -927,11 +927,11 @@ ${optionsFornecedores}
 </div>
 `;
 
-  const valorHeritage = Number(heritagePkg?.preco_venda ?? 7900) || 7900;
+  const valorHeritage = Number(heritagePkg?.preco_venda ?? 18900) || 18900;
   const baseHeritage = valorHeritage.toFixed(2);
-  const valorCinematic = Number(cinematicPkg?.preco_venda ?? 4500) || 4500;
+  const valorCinematic = Number(cinematicPkg?.preco_venda ?? 11900) || 11900;
   const baseCinematic = valorCinematic.toFixed(2);
-  const valorEssencial = Number(essencialPkg?.preco_venda ?? 2800) || 2800;
+  const valorEssencial = Number(essencialPkg?.preco_venda ?? 5900) || 5900;
   const baseEssencial = valorEssencial.toFixed(2);
 
   const alpineScript = `

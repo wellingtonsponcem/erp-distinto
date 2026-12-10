@@ -134,23 +134,23 @@ export function render(ctx: SlideCtx): string {
     depoimento02Autor = d.depoimento02.autor || depoimento02Autor;
   }
 
-  const itensHeritage = d.itens_heritage ?? `Cobertura Documental Completa: Presença ilimitada no evento.
-O Álbum Heritage: Álbum luxo panorâmico 25x30cm.
-Réplicas para a Família: 02 Mini Álbuns réplicas.
-Produção Cinematográfica 4K: Filme completo (8 a 12 min).
-Short Film & Teasers: Vídeos curtos para redes sociais.
-Uso de Drone Profissional: Imagens aéreas cinematográficas.
-Ecossistema Digital: Galeria online vitalícia.`;
-  const itensCinematic = d.itens_cinematic ?? `Cobertura Cinematográfica 8h: Foco narrativo e estético.
-Sessão Engagement (Pré-Wedding): Ensaio externo com fotos e vídeo.
-Short Film: Filme de 4 a 6 minutos.
-Social Content Kit: Material otimizado para Instagram.
-Making Of Completo: Registro dos preparativos do casal.
-Bônus: Pendrive de luxo com arquivos em alta resolução.`;
-  const itensEssencial = d.itens_essencial ?? `Cobertura Fotográfica 6h: Foco no essencial do evento.
-Galeria Online: Entrega digital em alta resolução.
-Edição Especial: Curadoria de fotos com tratamento Distinto.
-Entrega em até 45 dias.`;
+  // Padrões da tabela de preços 2027 (dez/2026). Propostas antigas guardam os próprios itens em dados.itens_*.
+  const itensHeritage = d.itens_heritage ?? `Cobertura Completa até 10h: do making of à festa, com 2 fotógrafos e 2 filmmakers.
+O Álbum Heritage: álbum luxo panorâmico 25x30cm + 02 mini álbuns réplicas para a família.
+Filme Cinematográfico 4K: filme de 8 a 12 min com áudio dos votos.
+Teaser e Save-the-Date: vídeos curtos para as redes sociais.
+Ensaio Pré-Wedding: ensaio externo com fotos e vídeo.
+Drone Profissional: imagens aéreas cinematográficas.
+Ecossistema Digital: galeria online vitalícia e pen drive personalizado.`;
+  const itensCinematic = d.itens_cinematic ?? `Cobertura de 8h: making of, cerimônia e festa com 2 fotógrafos e 1 filmmaker.
+Short Film: filme de 5 a 7 minutos.
+Teaser: vídeo de até 1 minuto para as redes sociais.
+Making Of Completo: registro dos preparativos do casal.
+Galeria Online: fotos editadas em alta resolução.`;
+  const itensEssencial = d.itens_essencial ?? `Cobertura Fotográfica de 8h: making of, cerimônia e festa.
+2 Fotógrafos: nenhum momento importante fica sem registro.
+Galeria Online: entrega digital em alta resolução.
+Prévias em até 7 dias e entrega final em até 45 dias úteis.`;
 
   const precoUnicoAtivo = false;
   // Pacotes visíveis nesta proposta (flags show_*) — usados na página 06 e nos cards de condições (página 10.5)
@@ -176,18 +176,18 @@ Entrega em até 45 dias.`;
     essencial: (d.itens_personalizados && d.itens_personalizados.essencial) ?? [],
   };
 
-  const condHC_slide = d.condicoes_heritage_cinematic ?? 'Entrada de 20% + Saldo parcelado em até 6x (dependendo do pacote selecionado)';
-  const condE_slide = d.condicoes_essencial ?? 'Entrada de 25% + Saldo parcelado em até 5x (dependendo do pacote selecionado)';
-  const clausula_slide = d.condicoes_reserva ?? 'A reserva da data é oficializada mediante a assinatura do contrato e o pagamento do sinal (entrada), que pode ser de 20% ou 25% do valor do pacote escolhido.';
+  const condHC_slide = d.condicoes_heritage_cinematic ?? 'Sinal de 30% na assinatura + saldo parcelado, quitado até 30 dias antes do casamento';
+  const condE_slide = d.condicoes_essencial ?? 'Sinal de 30% na assinatura + saldo parcelado, quitado até 30 dias antes do casamento';
+  const clausula_slide = d.condicoes_reserva ?? 'A reserva da data é oficializada mediante a assinatura do contrato e o pagamento do sinal de 30%. O saldo deve ser quitado até 30 dias antes do casamento. Deslocamento fora da Grande Vitória e alimentação da equipe são combinados à parte.';
 
-  const pHeritage = isNumeric(d.valor_heritage) ? Number(d.valor_heritage) : 7900;
-  const pCinematic = isNumeric(d.valor_cinematic) ? Number(d.valor_cinematic) : 4500;
-  const pEssencial = isNumeric(d.valor_essencial) ? Number(d.valor_essencial) : 2800;
-  const pBoudoir = isNumeric(d.valor_boudoir) ? Number(d.valor_boudoir) : 800;
-  const pPrewedding = isNumeric(d.valor_prewedding) ? Number(d.valor_prewedding) : 1200;
-  const condHC = d.condicoes_heritage_cinematic ?? 'Entrada de 20% + saldo parcelado em até 6x';
-  const condE = d.condicoes_essencial ?? 'Entrada de 25% + saldo parcelado em até 5x';
-  const clausula = d.condicoes_reserva ?? 'A reserva da data é oficializada mediante a assinatura do contrato e o pagamento do sinal (entrada). Oferecemos flexibilidade para que o saldo seja quitado de forma equilibrada até a data do evento.';
+  const pHeritage = isNumeric(d.valor_heritage) ? Number(d.valor_heritage) : 18900;
+  const pCinematic = isNumeric(d.valor_cinematic) ? Number(d.valor_cinematic) : 11900;
+  const pEssencial = isNumeric(d.valor_essencial) ? Number(d.valor_essencial) : 5900;
+  const pBoudoir = isNumeric(d.valor_boudoir) ? Number(d.valor_boudoir) : 650;
+  const pPrewedding = isNumeric(d.valor_prewedding) ? Number(d.valor_prewedding) : 1400;
+  const condHC = d.condicoes_heritage_cinematic ?? 'Sinal de 30% + saldo quitado até 30 dias antes do casamento';
+  const condE = d.condicoes_essencial ?? 'Sinal de 30% + saldo quitado até 30 dias antes do casamento';
+  const clausula = d.condicoes_reserva ?? 'A reserva da data é oficializada mediante a assinatura do contrato e o pagamento do sinal de 30%. O saldo deve ser quitado até 30 dias antes do casamento.';
   const hItem1 = (String(itensHeritage).trim().split('\n')[0] ?? 'Cobertura Documental Completa').trim();
   const cItem1 = (String(itensCinematic).trim().split('\n')[0] ?? 'Cobertura Cinematográfica 8h').trim();
   const eItem1 = (String(itensEssencial).trim().split('\n')[0] ?? 'Cobertura Fotográfica 6h').trim();

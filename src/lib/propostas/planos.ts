@@ -70,7 +70,7 @@ export function buildPlanosWedding(planosRows: any[], dados: any): any[] {
 /** Condições comerciais dos planos (mesmos fallbacks de p.php). */
 export function buildCondicoesCasamento(dados: any): { condHC: string; condE: string } {
   return {
-    condHC: dados.condicoes_heritage_cinematic ?? 'Entrada de 20% + saldo parcelado em até 6x',
-    condE: dados.condicoes_essencial ?? 'Entrada de 25% + saldo parcelado em até 5x',
+    condHC: dados.condicoes_heritage_cinematic ?? 'Sinal de 30% + saldo quitado até 30 dias antes do casamento',
+    condE: dados.condicoes_essencial ?? 'Sinal de 30% + saldo quitado até 30 dias antes do casamento',
   };
 }
