@@ -425,7 +425,7 @@ export default function PublicProposalPage(props: PageProps) {
         </div>
       </div>
 
-      <script src={raizUrl('/assets/js/propostas.js') + '?v=pdf-sob-demanda-1'}></script>
+      <script src={raizUrl('/assets/js/propostas.js') + '?v=pdf-sob-demanda-2'}></script>
 
       {/* LGPD COOKIE & PRIVACY BANNER */}
       <LgpdConsent showCheckboxField={false} />
