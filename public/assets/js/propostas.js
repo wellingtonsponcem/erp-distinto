@@ -135,11 +135,47 @@ window.exportPDFLegacyPrintDisabled = function(orientation) {
     }, 500);
 };
 
+// Bibliotecas de PDF (~1 MB) só são baixadas quando alguém exporta, não na abertura da proposta.
+const PDF_LIB = {
+    html2canvas: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+    jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+    html2pdf: 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
+};
+const scriptsCarregando = {};
+function carregarScript(src) {
+    if (!scriptsCarregando[src]) {
+        scriptsCarregando[src] = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.async = false;
+            script.onload = resolve;
+            script.onerror = () => {
+                delete scriptsCarregando[src];
+                script.remove();
+                reject(new Error('Falha ao carregar ' + src));
+            };
+            document.head.appendChild(script);
+        });
+    }
+    return scriptsCarregando[src];
+}
+// Exportação por canvas: devolve o construtor do jsPDF, ou null se as bibliotecas não carregarem.
+async function carregarJsPdfECanvas() {
+    try {
+        await Promise.all([carregarScript(PDF_LIB.html2canvas), carregarScript(PDF_LIB.jspdf)]);
+    } catch (e) {
+        return null;
+    }
+    const JsPDF = window.jspdf?.jsPDF || window.jsPDF;
+    return typeof html2canvas === 'undefined' ? null : JsPDF || null;
+}
+
 window.exportCurrentProposalPDFHtml2pdf = async function() {
     window.hideExportModal();
 
+    await carregarScript(PDF_LIB.html2pdf).catch(() => {});
     if (typeof html2pdf === 'undefined') {
-        alert('Biblioteca de exportação PDF não carregada. Recarregue a página e tente novamente.');
+        alert('Não foi possível carregar a exportação de PDF. Verifique a internet e tente novamente.');
         return;
     }
 
@@ -295,9 +331,9 @@ async function loadGoogleFontsForPdfTemplate(config) {
 async function exportPdfTemplate(config, values) {
     window.hideExportModal();
 
-    const JsPDF = window.jspdf?.jsPDF || window.jsPDF;
-    if (typeof html2canvas === 'undefined' || !JsPDF) {
-        alert('Bibliotecas de exportação PDF não carregadas. Recarregue a página com Ctrl+F5 e tente novamente.');
+    const JsPDF = await carregarJsPdfECanvas();
+    if (!JsPDF) {
+        alert('Bibliotecas de exportação PDF não carregadas. Verifique a internet e tente novamente.');
         return;
     }
 
@@ -457,9 +493,9 @@ async function exportPdfTemplate(config, values) {
 window.exportCurrentProposalPDF = async function() {
     window.hideExportModal();
 
-    const JsPDF = window.jspdf?.jsPDF || window.jsPDF;
-    if (typeof html2canvas === 'undefined' || !JsPDF) {
-        alert('Bibliotecas de exportação PDF não carregadas. Recarregue a página com Ctrl+F5 e tente novamente.');
+    const JsPDF = await carregarJsPdfECanvas();
+    if (!JsPDF) {
+        alert('Bibliotecas de exportação PDF não carregadas. Verifique a internet e tente novamente.');
         return;
     }
 
