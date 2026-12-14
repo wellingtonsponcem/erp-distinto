@@ -94,7 +94,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           await query(
             `INSERT INTO lancamentos (
               id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao
-            ) VALUES ($1, 'receber', $2, $3, 0.00, 'Serviços', $4, $5, 'pendente', $6)
+            ) VALUES (?, 'receber', ?, ?, 0.00, 'Serviços', ?, ?, 'pendente', ?)
             ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
             [lancId, `Fechamento: ${titulo}`, valTotalNum, cliente_nome || 'Cliente', hojeStr, `Ref. Proposta: ${id}`]
           );
@@ -142,7 +142,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           await query(
             `INSERT INTO lancamentos (
               id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao
-            ) VALUES ($1, 'receber', $2, $3, 0.00, 'Serviços', $4, $5, 'pendente', $6)
+            ) VALUES (?, 'receber', ?, ?, 0.00, 'Serviços', ?, ?, 'pendente', ?)
             ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
             [lancId, `Fechamento: ${titulo}`, valTotalNum, cliente_nome || 'Cliente', hojeStr, `Ref. Proposta: ${id}`]
           );

@@ -17,6 +17,11 @@ const safeFetchJson = async (url: string, options?: RequestInit) => {
   }
 };
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || '';
+
+const getClientOrigin = () =>
+  typeof window !== 'undefined' ? window.location.origin : APP_URL;
+
 export const ContratosView: React.FC = () => {
   const [contratos, setContratos] = useState<any[]>([]);
   const [propostas, setPropostas] = useState<any[]>([]);
@@ -383,30 +388,12 @@ const [titulo, setTitulo] = useState('');
     setModalShareAberta(true);
   };
 
-  const handleEnviarParaAssinatura = async (c: any) => {
-    if (!confirm(`Deseja alterar o status do contrato "${c.titulo}" para PENDENTE DE ASSINATURA e liberar a assinatura eletrônica?`)) return;
-    try {
-      const res = await safeFetchJson('/api/comercial/contratos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'enviar_assinatura', id: c.id }),
-      });
-      if (res.ok) {
-        alert('Contrato alterado para Pendente de Assinatura com sucesso!');
-        carregarDados();
-        if (contratoShare && contratoShare.id === c.id) {
-          setContratoShare((prev: any) => prev ? { ...prev, status: 'pendente_assinatura' } : null);
-        }
-      } else {
-        alert(res.data?.erro || 'Erro ao atualizar contrato.');
-      }
-    } catch (e) {
-      alert('Erro de conexão ao servidor.');
-    }
+  const handleEnviarParaAssinatura = async (_c: any) => {
+    alert('O envio para assinatura eletrônica está temporariamente desabilitado até a integração real com a Assinafy (Fase 1).');
   };
 
   const handleCopiarLinkRevisao = (id: string) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://erp.wedistinto.com';
+    const origin = getClientOrigin();
     const url = `${origin}/c/${id}`;
     navigator.clipboard.writeText(url);
     setCopiadoFeedback('Link de Revisão Copiado!');
@@ -414,7 +401,7 @@ const [titulo, setTitulo] = useState('');
   };
 
   const handleCopiarLinkAssinatura = (c: any) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://erp.wedistinto.com';
+    const origin = getClientOrigin();
     const url = c.link_assinatura || `${origin}/api/contratos/pdf?id=${c.id}`;
     navigator.clipboard.writeText(url);
     setCopiadoFeedback('Link de Assinatura Copiado!');
@@ -649,15 +636,13 @@ const [titulo, setTitulo] = useState('');
                             <span className="hidden xl:inline text-[11px]">Revisão</span>
                           </button>
 
-                          {/* Botão Enviar para Assinatura */}
+                          {/* Botão Enviar para Assinatura (desabilitado até Fase 1) */}
                           <button
+                            type="button"
+                            disabled
                             onClick={() => handleEnviarParaAssinatura(c)}
-                            className={`px-2.5 py-1 border rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-2xs ${
-                              stRaw === 'pendente_assinatura' || stRaw === 'pendente'
-                                ? 'bg-blue-950/80 text-blue-300 border-blue-500/40'
-                                : 'bg-emerald-950/80 hover:bg-emerald-900/90 text-emerald-300 border border-emerald-500/40'
-                            }`}
-                            title="Alterar status e liberar link de assinatura"
+                            className="px-2.5 py-1 border rounded-lg text-xs font-bold flex items-center space-x-1 shadow-2xs bg-zinc-900/60 text-zinc-500 border-zinc-700/50 opacity-50 cursor-not-allowed"
+                            title="Envio para Assinafy temporariamente desabilitado até a integração real (Fase 1)"
                           >
                             <span className="material-symbols-outlined text-sm leading-none">draw</span>
                             <span className="hidden xl:inline text-[11px]">Enviar p/ Assinar</span>
@@ -683,11 +668,13 @@ const [titulo, setTitulo] = useState('');
                             <span className="material-symbols-outlined text-sm leading-none">visibility</span>
                           </button>
 
-                          {/* Gerar Cobrança Asaas */}
+                          {/* Gerar Cobrança Asaas (desabilitado até Fase 1) */}
                           <button
+                            type="button"
+                            disabled
                             onClick={() => handleAbrirModalAsaas(c)}
-                            className="p-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg text-xs font-bold transition flex items-center"
-                            title="Gerar Cobrança Asaas"
+                            className="p-1.5 bg-zinc-900/60 text-zinc-500 border border-zinc-700/50 rounded-lg text-xs font-bold flex items-center opacity-50 cursor-not-allowed"
+                            title="Cobrança Asaas temporariamente desabilitada até a integração real (Fase 1)"
                           >
                             <span className="material-symbols-outlined text-sm leading-none">account_balance_wallet</span>
                           </button>
@@ -996,7 +983,7 @@ const [titulo, setTitulo] = useState('');
                     className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs text-gray-900 focus:ring-2 focus:ring-black outline-none font-bold bg-white"
                   >
                     <option value="rascunho">Rascunho</option>
-                    <option value="pendente_assinatura">Pendente de Assinatura</option>
+                    <option value="pendente">Pendente de Assinatura</option>
                     <option value="assinado">✓ Assinado / Formalizado</option>
                     <option value="cancelado">Cancelado</option>
                   </select>
@@ -1243,7 +1230,7 @@ const [titulo, setTitulo] = useState('');
                   <input
                     type="text"
                     readOnly
-                    value={`${typeof window !== 'undefined' ? window.location.origin : 'https://erp.wedistinto.com'}/c/${contratoShare.id}`}
+                    value={`${getClientOrigin()}/c/${contratoShare.id}`}
                     className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg text-xs font-mono text-zinc-300 outline-none select-all"
                   />
                   <button
@@ -1258,7 +1245,7 @@ const [titulo, setTitulo] = useState('');
                 <div className="flex items-center space-x-2 pt-1">
                   <a
                     href={`https://api.whatsapp.com/send?phone=${(contratoShare.cliente_telefone || '').replace(/\D/g, '')}&text=${encodeURIComponent(
-                      `Olá ${contratoShare.cliente_nome || ''}! Segue o link para REVISÃO dos dados do seu contrato (${contratoShare.titulo}):\n\n${typeof window !== 'undefined' ? window.location.origin : 'https://erp.wedistinto.com'}/c/${contratoShare.id}\n\nPor favor, confira todas as informações. Assim que você nos der o ok, liberamos o envio para a assinatura digital! 😊`
+                      `Olá ${contratoShare.cliente_nome || ''}! Segue o link para REVISÃO dos dados do seu contrato (${contratoShare.titulo}):\n\n${getClientOrigin()}/c/${contratoShare.id}\n\nPor favor, confira todas as informações. Assim que você nos der o ok, liberamos o envio para a assinatura digital! 😊`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1299,7 +1286,7 @@ const [titulo, setTitulo] = useState('');
                       <input
                         type="text"
                         readOnly
-                        value={contratoShare.link_assinatura || `${typeof window !== 'undefined' ? window.location.origin : 'https://erp.wedistinto.com'}/api/contratos/pdf?id=${contratoShare.id}`}
+                        value={contratoShare.link_assinatura || `${getClientOrigin()}/api/contratos/pdf?id=${contratoShare.id}`}
                         className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg text-xs font-mono text-zinc-300 outline-none select-all"
                       />
                       <button
@@ -1313,11 +1300,14 @@ const [titulo, setTitulo] = useState('');
                   </div>
                 ) : (
                   <button
+                    type="button"
+                    disabled
                     onClick={() => handleEnviarParaAssinatura(contratoShare)}
-                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs transition flex items-center justify-center space-x-2 shadow-sm"
+                    className="w-full py-2.5 bg-zinc-800 text-zinc-400 border border-zinc-700 font-bold rounded-lg text-xs flex items-center justify-center space-x-2 opacity-60 cursor-not-allowed"
+                    title="Envio para Assinafy temporariamente desabilitado até a integração real (Fase 1)"
                   >
                     <span className="material-symbols-outlined text-base leading-none">send</span>
-                    <span>Alterar Status e Liberar Assinatura Agora</span>
+                    <span>Envio para Assinafy em manutenção (Fase 1)</span>
                   </button>
                 )}
               </div>

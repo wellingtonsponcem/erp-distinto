@@ -17,7 +17,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           SELECT c.*, p.slug as proposta_slug, p.titulo as proposta_titulo
           FROM contratos c
           LEFT JOIN propostas p ON c.proposta_id = p.id
-          WHERE c.id = $1 LIMIT 1
+          WHERE c.id = ? LIMIT 1
         `, [String(id)]);
 
         if (!r) return res.status(404).json({ erro: 'Contrato não encontrado' });
@@ -29,6 +29,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
 
         const clienteNome = r.cliente_nome || r.cliente || 'Cliente Contratante';
         const valTotalNum = parseFloat(r.valor_total || r.valor || 0);
+        const statusNorm = r.status === 'pendente_assinatura' ? 'pendente' : (r.status || 'rascunho');
 
         if (!dadosParsed.contrato_texto) {
           dadosParsed.contrato_texto = await renderContractForRow(r, dadosParsed);
@@ -46,7 +47,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           cliente_email: r.cliente_email || dadosParsed.signatario_1?.email || '',
           cliente_telefone: r.cliente_telefone || dadosParsed.signatario_1?.telefone || '',
           valor_total: valTotalNum,
-          status: r.status || 'rascunho',
+          status: statusNorm,
           assinafy_document_id: r.assinafy_document_id || r.documento_assinatura_id || null,
           assinafy_status: r.assinafy_status || null,
           link_assinatura: r.link_assinatura || dadosParsed.link_assinatura || null,
@@ -89,7 +90,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           cliente_email: r.cliente_email || dadosParsed.signatario_1?.email || '',
           cliente_telefone: r.cliente_telefone || dadosParsed.signatario_1?.telefone || '',
           valor_total: valTotalNum,
-          status: r.status || 'rascunho',
+          status: r.status === 'pendente_assinatura' ? 'pendente' : (r.status || 'rascunho'),
           assinafy_document_id: r.assinafy_document_id || r.documento_assinatura_id || null,
           assinafy_status: r.assinafy_status || null,
           link_assinatura: r.link_assinatura || dadosParsed.link_assinatura || null,
@@ -116,7 +117,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         const { id } = req.body;
         if (!id) return res.status(422).json({ erro: 'ID do contrato original é obrigatório' });
 
-        const original = await queryOne('SELECT * FROM contratos WHERE id = $1 LIMIT 1', [id]);
+        const original = await queryOne('SELECT * FROM contratos WHERE id = ? LIMIT 1', [id]);
         if (!original) return res.status(404).json({ erro: 'Contrato original não encontrado' });
 
         const novoId = generateId();
@@ -133,7 +134,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         await query(
           `INSERT INTO contratos (
             id, proposta_id, cliente_id, titulo, cliente_nome, cliente_cpf_cnpj, cliente_email, cliente_telefone, valor_total, status, dados_json
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'rascunho', $10)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'rascunho', ?)`,
           [
             novoId,
             original.proposta_id || null,
@@ -156,43 +157,17 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         const { id } = req.body;
         if (!id) return res.status(422).json({ erro: 'ID do contrato é obrigatório' });
 
-        await query("UPDATE contratos SET status = 'rascunho' WHERE id = $1", [id]);
+        await query("UPDATE contratos SET status = 'rascunho' WHERE id = ?", [id]);
         return res.status(200).json({ ok: true, mensagem: 'Contrato revertido para Rascunho com sucesso!' });
       }
 
-      // AÇÃO 3: GERAR COBRANÇA ASAAS PARA O CONTRATO
+      // AÇÃO 3: GERAR COBRANÇA ASAAS (DESABILITADA ATÉ FASE 1 — NÃO GRAVAR COBRANÇA FAKE)
       if (action === 'gerar_asaas') {
-        const { id, parcelas, vencimento, formaPagamento } = req.body;
-        if (!id) return res.status(422).json({ erro: 'ID do contrato é obrigatório' });
-
-        const c = await queryOne('SELECT * FROM contratos WHERE id = $1 LIMIT 1', [id]);
-        if (!c) return res.status(404).json({ erro: 'Contrato não encontrado' });
-
-        const valNum = parseFloat(c.valor_total || 0);
-        if (valNum <= 0) return res.status(400).json({ erro: 'Contrato sem valor para gerar cobrança' });
-
-        const clienteNome = c.cliente_nome || 'Cliente Contratante';
-        const hojeStr = new Date().toISOString().split('T')[0];
-        const venc = vencimento || hojeStr;
-        const totalParc = parseInt(parcelas || '1');
-        const valorParc = valNum / totalParc;
-
-        for (let i = 1; i <= totalParc; i++) {
-          const lancId = `lanc_contrato_${c.id}_p${i}`;
-          const desc = totalParc > 1 ? `Contrato (${i}/${totalParc}): ${c.titulo}` : `Contrato: ${c.titulo}`;
-
-          await query(
-            `INSERT INTO lancamentos (
-              id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao, total_parcelas, parcela_atual, forma_pagamento
-            ) VALUES ($1, 'receber', $2, $3, 0.00, 'Serviços', $4, $5, 'pendente', $6, $7, $8, $9)
-            ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
-            [lancId, desc, valorParc, clienteNome, venc, `Ref. Contrato: ${c.id}`, totalParc, i, formaPagamento || 'PIX']
-          );
-        }
-
-        await query('UPDATE contratos SET asaas_cobranca_gerada = 1 WHERE id = $1', [c.id]);
-
-        return res.status(200).json({ ok: true, mensagem: `Cobrança de R$ ${valNum.toLocaleString('pt-BR')} gerada no financeiro (${totalParc}x)!` });
+        return res.status(501).json({
+          ok: false,
+          disabled: true,
+          erro: 'A geração de cobrança Asaas pelo painel de contratos está temporariamente desabilitada até a integração real da Fase 1. Nenhuma cobrança ou lançamento foi criado.',
+        });
       }
 
       // AÇÃO: SINCRONIZAR ANDAMENTO DAS ASSINATURAS COM O ASSINAFY
@@ -200,7 +175,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       if (action === 'sincronizar_assinafy') {
         const { id } = req.body;
         const alvos = id
-          ? await query<any>('SELECT * FROM contratos WHERE id = $1 AND assinafy_document_id IS NOT NULL', [id])
+          ? await query<any>('SELECT * FROM contratos WHERE id = ? AND assinafy_document_id IS NOT NULL', [id])
           : await query<any>("SELECT * FROM contratos WHERE assinafy_document_id IS NOT NULL AND status IN ('pendente', 'pendente_assinatura')");
 
         const resultado: any[] = [];
@@ -226,10 +201,11 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
 
             // Todos assinaram: marca como assinado sem regenerar o texto (o UPDATE não toca em contrato_texto)
             const todosAssinaram = dadosC.assinafy_assinaturas.assinadas === signers.length;
-            const novoStatus = todosAssinaram ? 'assinado' : c.status;
+            const statusNormalizadoAtual = c.status === 'pendente_assinatura' ? 'pendente' : c.status;
+            const novoStatus = todosAssinaram ? 'assinado' : statusNormalizadoAtual;
 
             await query(
-              'UPDATE contratos SET status = $1, assinafy_status = $2, dados_json = $3 WHERE id = $4',
+              'UPDATE contratos SET status = ?, assinafy_status = ?, dados_json = ? WHERE id = ?',
               [novoStatus, doc.status, JSON.stringify(dadosC), c.id]
             );
             resultado.push({ id: c.id, status: novoStatus, assinafy_assinaturas: dadosC.assinafy_assinaturas });
@@ -241,26 +217,12 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         return res.status(200).json({ ok: true, contratos: resultado });
       }
 
-      // AÇÃO 4: ENVIAR PARA ASSINATURA ELETRÔNICA
+      // AÇÃO 4: ENVIAR PARA ASSINATURA ELETRÔNICA (DESABILITADA ATÉ FASE 1 — NÃO SIMULAR ENVIO)
       if (action === 'enviar_assinatura') {
-        const { id, link_assinatura } = req.body;
-        if (!id) return res.status(422).json({ erro: 'ID do contrato é obrigatório' });
-
-        const c = await queryOne<any>('SELECT * FROM contratos WHERE id = $1 LIMIT 1', [id]);
-        if (!c) return res.status(404).json({ erro: 'Contrato não encontrado' });
-
-        const linkFinal = link_assinatura || c.link_assinatura || `https://erp.wedistinto.com/api/contratos/pdf?id=${id}`;
-
-        await query(
-          "UPDATE contratos SET status = 'pendente_assinatura', link_assinatura = $1 WHERE id = $2",
-          [linkFinal, id]
-        );
-
-        return res.status(200).json({
-          ok: true,
-          status: 'pendente_assinatura',
-          link_assinatura: linkFinal,
-          mensagem: 'Contrato alterado para Pendente de Assinatura com sucesso!'
+        return res.status(501).json({
+          ok: false,
+          disabled: true,
+          erro: 'O envio para assinatura eletrônica está temporariamente desabilitado até a integração real com a Assinafy (Fase 1).',
         });
       }
 
@@ -293,11 +255,12 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       }
 
       const dadosJson = JSON.stringify(dadosObj);
+      const statusNorm = status === 'pendente_assinatura' ? 'pendente' : (status || 'rascunho');
 
       await query(
         `INSERT INTO contratos (
           id, proposta_id, cliente_id, titulo, cliente_nome, cliente_cpf_cnpj, cliente_email, cliente_telefone, valor_total, status, dados_json
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           proposta_id || null,
@@ -308,15 +271,15 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           cliente_email || '',
           cliente_telefone || '',
           valNum,
-          status || 'rascunho',
+          statusNorm,
           dadosJson
         ]
       );
 
-      if (status === 'assinado' || status === 'aceita') {
+      if (statusNorm === 'assinado' || statusNorm === 'aceita') {
         if (proposta_id) {
           try {
-            await query(`UPDATE propostas SET status = 'aprovada' WHERE id = $1`, [proposta_id]);
+            await query(`UPDATE propostas SET status = 'aprovada' WHERE id = ?`, [proposta_id]);
           } catch (e) {}
         }
         if (valNum > 0) {
@@ -326,7 +289,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
             await query(
               `INSERT INTO lancamentos (
                 id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao
-              ) VALUES ($1, 'receber', $2, $3, 0.00, 'Serviços', $4, $5, 'pendente', $6)
+              ) VALUES (?, 'receber', ?, ?, 0.00, 'Serviços', ?, ?, 'pendente', ?)
               ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
               [lancId, `Contrato: ${titleFinal}`, valNum, cliente_nome || 'Cliente', hojeStr, `Ref. Contrato: ${id}`]
             );
@@ -359,7 +322,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
 
       if (!id) return res.status(422).json({ erro: 'ID do contrato é obrigatório' });
 
-      const atual = await queryOne<any>('SELECT * FROM contratos WHERE id = $1 LIMIT 1', [id]);
+      const atual = await queryOne<any>('SELECT * FROM contratos WHERE id = ? LIMIT 1', [id]);
       if (!atual) return res.status(404).json({ erro: 'Contrato não encontrado' });
 
       let dadosAtuais: any = {};
@@ -368,7 +331,8 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       } catch (e) {}
 
       const valNum = parseFloat(valor_total || 0);
-      const statusFinal = status || atual.status || 'rascunho';
+      const statusBruto = status || atual.status || 'rascunho';
+      const statusFinal = statusBruto === 'pendente_assinatura' ? 'pendente' : statusBruto;
 
       // Mescla com o que já está salvo: campos que a tela não envia (número, data, local, endereço, modelo...) não se perdem
       const { contrato_texto: _textoRecebido, ...dadosRecebidos } = typeof dados === 'object' && dados ? dados : ({} as any);
@@ -383,18 +347,18 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       const dadosJson = JSON.stringify(dadosObj);
 
       await query(
-        `UPDATE contratos SET 
-          titulo = $1, 
-          cliente_nome = $2, 
-          cliente_cpf_cnpj = $3, 
-          cliente_email = $4, 
-          cliente_telefone = $5, 
-          valor_total = $6, 
-          status = $7, 
-          dados_json = $8,
-          assinafy_document_id = COALESCE($9, assinafy_document_id),
-          assinafy_status = COALESCE($10, assinafy_status)
-        WHERE id = $11`,
+        `UPDATE contratos SET
+          titulo = ?,
+          cliente_nome = ?,
+          cliente_cpf_cnpj = ?,
+          cliente_email = ?,
+          cliente_telefone = ?,
+          valor_total = ?,
+          status = ?,
+          dados_json = ?,
+          assinafy_document_id = COALESCE(?, assinafy_document_id),
+          assinafy_status = COALESCE(?, assinafy_status)
+        WHERE id = ?`,
         [
           titulo,
           cliente_nome,
@@ -410,10 +374,10 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         ]
       );
 
-      if (status === 'assinado' || status === 'aceita') {
+      if (statusFinal === 'assinado' || statusFinal === 'aceita') {
         if (proposta_id) {
           try {
-            await query(`UPDATE propostas SET status = 'aprovada' WHERE id = $1`, [proposta_id]);
+            await query(`UPDATE propostas SET status = 'aprovada' WHERE id = ?`, [proposta_id]);
           } catch (e) {}
         }
         if (valNum > 0) {
@@ -423,7 +387,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
             await query(
               `INSERT INTO lancamentos (
                 id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao
-              ) VALUES ($1, 'receber', $2, $3, 0.00, 'Serviços', $4, $5, 'pendente', $6)
+              ) VALUES (?, 'receber', ?, ?, 0.00, 'Serviços', ?, ?, 'pendente', ?)
               ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
               [lancId, `Contrato: ${titulo}`, valNum, cliente_nome || 'Cliente', hojeStr, `Ref. Contrato: ${id}`]
             );
@@ -442,7 +406,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       const { id } = req.query;
       if (!id) return res.status(422).json({ erro: 'ID do contrato é obrigatório' });
 
-      await query('DELETE FROM contratos WHERE id = $1', [id]);
+      await query('DELETE FROM contratos WHERE id = ?', [id]);
       return res.status(200).json({ ok: true });
     } catch (err: any) {
       return res.status(500).json({ erro: err.message });

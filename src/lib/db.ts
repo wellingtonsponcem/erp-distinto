@@ -85,6 +85,7 @@ export async function initTables() {
     try { await p.query(`ALTER TABLE configuracao_empresa ADD COLUMN assinafy_api_key TEXT;`); } catch (e) {}
     try { await p.query(`ALTER TABLE configuracao_empresa ADD COLUMN assinafy_account_id VARCHAR(100);`); } catch (e) {}
     try { await p.query(`ALTER TABLE configuracao_empresa ADD COLUMN assinafy_mode VARCHAR(32) DEFAULT 'prod';`); } catch (e) {}
+    try { await p.query(`ALTER TABLE configuracao_empresa ADD COLUMN assinafy_webhook_secret TEXT;`); } catch (e) {}
 
     // 4. Clientes
     await p.query(`
@@ -243,6 +244,8 @@ export async function initTables() {
     try { await p.query(`ALTER TABLE contratos ADD COLUMN asaas_cobranca_gerada INT DEFAULT 0;`); } catch (e) {}
     try { await p.query(`ALTER TABLE contratos ADD COLUMN criado_em DATETIME DEFAULT CURRENT_TIMESTAMP;`); } catch (e) {}
     try { await p.query(`ALTER TABLE contratos ADD COLUMN created_at DATETIME DEFAULT CURRENT_TIMESTAMP;`); } catch (e) {}
+    // Unificação de domínio de status: pendente_assinatura -> pendente (Fase 0.4)
+    try { await p.query(`UPDATE contratos SET status = 'pendente' WHERE status = 'pendente_assinatura';`); } catch (e) {}
 
     // 10. Modelos de Contrato (Templates de Documentos com Variaveis)
     await p.query(`
@@ -371,6 +374,31 @@ export async function initTables() {
         criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `);
+
+    // 17. Logs e idempotência de Webhooks (Asaas e Assinafy)
+    await p.query(`
+      CREATE TABLE IF NOT EXISTS log_webhooks_asaas (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        event_key VARCHAR(191) UNIQUE,
+        evento VARCHAR(100) NULL,
+        payload LONGTEXT NULL,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+    try { await p.query(`ALTER TABLE log_webhooks_asaas ADD COLUMN event_key VARCHAR(191) NULL;`); } catch (e) {}
+    try { await p.query(`CREATE UNIQUE INDEX uq_log_webhooks_asaas_event_key ON log_webhooks_asaas (event_key);`); } catch (e) {}
+
+    await p.query(`
+      CREATE TABLE IF NOT EXISTS log_webhooks_assinafy (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        event_key VARCHAR(191) UNIQUE,
+        evento VARCHAR(100) NULL,
+        payload LONGTEXT NULL,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+    try { await p.query(`ALTER TABLE log_webhooks_assinafy ADD COLUMN event_key VARCHAR(191) NULL;`); } catch (e) {}
+    try { await p.query(`CREATE UNIQUE INDEX uq_log_webhooks_assinafy_event_key ON log_webhooks_assinafy (event_key);`); } catch (e) {}
 
   } catch (err: any) {
     console.error('Erro ao inicializar tabelas MySQL:', err.message);

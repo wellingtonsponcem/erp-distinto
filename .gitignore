@@ -28,6 +28,8 @@ modelos_propostas_pdf
 
 # Dumps de Banco
 *.sql
+*.sqlite
+*.sqlite3
 *.zip
 
 .vercel

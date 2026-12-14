@@ -1,8 +1,40 @@
+import crypto from 'crypto';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getUserFromRequest, UserPayload } from './auth';
 
 export function generateId(): string {
   return Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+}
+
+/**
+ * Comparação em tempo constante para tokens e assinaturas HMAC de webhooks.
+ */
+export function safeTimingEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Resolve a URL base da aplicação via env vars (NEXT_PUBLIC_APP_URL / APP_URL / VERCEL_URL)
+ * ou headers de proxy da requisição quando disponíveis.
+ */
+export function getAppUrl(req?: NextApiRequest): string {
+  const envUrl =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.APP_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '');
+  if (envUrl) return envUrl.replace(/\/$/, '');
+
+  if (req) {
+    const proto = (req.headers['x-forwarded-proto'] as string) || 'https';
+    const host = (req.headers['x-forwarded-host'] as string) || (req.headers.host as string) || '';
+    if (host) return `${proto}://${host}`;
+  }
+
+  return '';
 }
 
 export function requireAuth(

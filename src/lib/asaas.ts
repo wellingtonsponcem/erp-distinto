@@ -169,7 +169,7 @@ export class AsaasService {
             `INSERT INTO lancamentos (
               id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor,
               vencimento, data_pagamento, status, conta_id, conciliado, asaas_id
-            ) VALUES ($1, 'pagar', $2, $3, $4, 'Transferência Asaas', $5, $6, $7, $8, 'asaas', 1, $9)
+            ) VALUES (?, 'pagar', ?, ?, ?, 'Transferência Asaas', ?, ?, ?, ?, 'asaas', 1, ?)
             ON DUPLICATE KEY UPDATE
               descricao = VALUES(descricao),
               valor = VALUES(valor),
@@ -226,7 +226,7 @@ export class AsaasService {
             `INSERT INTO lancamentos (
               id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor,
               vencimento, data_pagamento, status, conta_id, conciliado, asaas_id
-            ) VALUES ($1, $2, $3, $4, $5, 'Asaas', $6, $7, $8, $9, 'asaas', 1, $10)
+            ) VALUES (?, ?, ?, ?, ?, 'Asaas', ?, ?, ?, ?, 'asaas', 1, ?)
             ON DUPLICATE KEY UPDATE
               descricao = VALUES(descricao),
               valor = VALUES(valor),
@@ -268,7 +268,7 @@ export class AsaasService {
             `INSERT INTO lancamentos (
               id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor,
               vencimento, data_pagamento, status, conta_id, conciliado, asaas_id
-            ) VALUES ($1, $2, $3, $4, $5, 'Asaas', $6, $7, $8, $9, 'asaas', 1, $10)
+            ) VALUES (?, ?, ?, ?, ?, 'Asaas', ?, ?, ?, ?, 'asaas', 1, ?)
             ON DUPLICATE KEY UPDATE
               tipo = VALUES(tipo),
               descricao = VALUES(descricao),
