@@ -1,6 +1,10 @@
 import crypto from 'crypto';
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getDbPool, query, queryOne } from '@/lib/db';
+import { getDbPool, queryDireto } from '@/lib/db';
+
+const query = queryDireto;
+const queryOne = async <T = any>(sql: string, params: any[] = []): Promise<T | null> =>
+  (await queryDireto<T>(sql, params))[0] ?? null;
 import { safeTimingEqual } from '@/lib/helpers';
 
 export const config = {
@@ -218,7 +222,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   ).slice(0, 191);
 
   try {
-    // Garante inicialização de tabelas via query() antes de usar o pool
     const existing = await queryOne<{ id: number }>(
       'SELECT id FROM log_webhooks_assinafy WHERE event_key = ? LIMIT 1',
       [eventKey]
@@ -246,8 +249,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const contrato = await queryOne<any>(
-      'SELECT * FROM contratos WHERE assinafy_document_id = ? OR documento_assinatura_id = ? LIMIT 1',
-      [documentId, documentId]
+      'SELECT * FROM contratos WHERE assinafy_document_id = ? LIMIT 1',
+      [documentId]
     );
 
     if (!contrato) {
