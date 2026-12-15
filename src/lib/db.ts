@@ -505,6 +505,13 @@ export async function query<T = any>(sql: string, params: any[] = []): Promise<T
   }
 }
 
+// Consulta sem a preparação de tabelas (initTables roda ~100 comandos na primeira chamada).
+// Para webhooks: o remetente desiste se a resposta passar de ~10s, e as tabelas já existem.
+export async function queryDireto<T = any>(sql: string, params: any[] = []): Promise<T[]> {
+  const [rows] = await getDbPool().query(sql, params);
+  return Array.isArray(rows) ? (rows as T[]) : ([] as T[]);
+}
+
 export async function queryOne<T = any>(sql: string, params: any[] = []): Promise<T | null> {
   const rows = await query<T>(sql, params);
   return rows.length > 0 ? rows[0] : null;
