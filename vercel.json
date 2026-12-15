@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "cleanUrls": true,
   "trailingSlash": false,
+  "crons": [{ "path": "/api/cron/cobrancas", "schedule": "0 9 * * *" }],
   "rewrites": [
     {
       "source": "/esqueci-senha.php",

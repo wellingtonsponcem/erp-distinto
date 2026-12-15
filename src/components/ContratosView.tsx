@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
+import CobrancaContratoModal from './CobrancaContratoModal';
 
 const safeFetchJson = async (url: string, options?: RequestInit) => {
   try {
@@ -61,13 +62,9 @@ const [titulo, setTitulo] = useState('');
   const [noivaTelefone, setNoivaTelefone] = useState('');
   const [responsavelFinanceiro, setResponsavelFinanceiro] = useState('noivo');
 
-  // Modal Gerar Cobrança Asaas
-  const [modalAsaasAberta, setModalAsaasAberta] = useState(false);
-  const [contratoAsaas, setContratoAsaas] = useState<any>(null);
-  const [asaasParcelas, setAsaasParcelas] = useState('1');
-  const [asaasVencimento, setAsaasVencimento] = useState('');
-  const [asaasForma, setAsaasForma] = useState('PIX');
-  const [gerandoAsaas, setGerandoAsaas] = useState(false);
+
+  // Cobrança do contrato (Mercado Pago)
+  const [contratoCobranca, setContratoCobranca] = useState<any>(null);
 
   // Modal Preview PDF / Impressão Contrato
   const [modalPdfAberta, setModalPdfAberta] = useState(false);
@@ -288,46 +285,6 @@ const [titulo, setTitulo] = useState('');
       }
     } catch (e) {
       alert('Erro ao conectar ao servidor.');
-    }
-  };
-
-  const handleAbrirModalAsaas = (c: any) => {
-    setContratoAsaas(c);
-    setAsaasParcelas('1');
-    setAsaasVencimento(new Date().toISOString().split('T')[0]);
-    setAsaasForma('PIX');
-    setModalAsaasAberta(true);
-  };
-
-  const handleConfirmarGerarAsaas = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!contratoAsaas) return;
-
-    setGerandoAsaas(true);
-    try {
-      const res = await safeFetchJson('/api/comercial/contratos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'gerar_asaas',
-          id: contratoAsaas.id,
-          parcelas: asaasParcelas,
-          vencimento: asaasVencimento,
-          formaPagamento: asaasForma,
-        }),
-      });
-
-      if (res.ok) {
-        alert(res.data?.mensagem || 'Cobranças geradas com sucesso!');
-        setModalAsaasAberta(false);
-        carregarDados();
-      } else {
-        alert(res.data?.erro || 'Erro ao gerar cobrança.');
-      }
-    } catch (err) {
-      alert('Erro de conexão ao gerar cobrança.');
-    } finally {
-      setGerandoAsaas(false);
     }
   };
 
@@ -668,13 +625,13 @@ const [titulo, setTitulo] = useState('');
                             <span className="material-symbols-outlined text-sm leading-none">visibility</span>
                           </button>
 
-                          {/* Gerar Cobrança Asaas (desabilitado até Fase 1) */}
+                          {/* Cobrança pelo Mercado Pago (contrato assinado) */}
                           <button
                             type="button"
-                            disabled
-                            onClick={() => handleAbrirModalAsaas(c)}
-                            className="p-1.5 bg-zinc-900/60 text-zinc-500 border border-zinc-700/50 rounded-lg text-xs font-bold flex items-center opacity-50 cursor-not-allowed"
-                            title="Cobrança Asaas temporariamente desabilitada até a integração real (Fase 1)"
+                            disabled={c.status !== 'assinado'}
+                            onClick={() => setContratoCobranca(c)}
+                            className={`p-1.5 rounded-lg text-xs font-bold flex items-center border transition ${c.status === 'assinado' ? 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200' : 'bg-gray-50 text-gray-400 border-gray-200 opacity-50 cursor-not-allowed'}`}
+                            title={c.status === 'assinado' ? 'Cobrança (Mercado Pago)' : 'A cobrança fica disponível depois que o contrato for assinado'}
                           >
                             <span className="material-symbols-outlined text-sm leading-none">account_balance_wallet</span>
                           </button>
@@ -1066,85 +1023,9 @@ const [titulo, setTitulo] = useState('');
         </div>
       )}
 
-      {/* Modal Gerar Cobrança Asaas */}
-      {modalAsaasAberta && contratoAsaas && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-gray-900">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <h3 className="font-bold text-gray-900 text-base flex items-center space-x-2">
-                <span className="material-symbols-outlined text-purple-600">account_balance_wallet</span>
-                <span>Gerar Cobrança no Asaas</span>
-              </h3>
-              <button onClick={() => setModalAsaasAberta(false)} className="text-gray-400 hover:text-gray-600">
-                <span className="material-symbols-outlined leading-none">close</span>
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmarGerarAsaas} className="space-y-4">
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-gray-500">Contrato</label>
-                <div className="text-xs font-bold text-gray-900">{contratoAsaas.titulo}</div>
-                <div className="text-xs font-mono text-purple-700 font-bold mt-0.5">
-                  R$ {parseFloat(contratoAsaas.valor_total || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-gray-600 mb-1">Número de Parcelas</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="60"
-                    value={asaasParcelas}
-                    onChange={(e) => setAsaasParcelas(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs text-gray-900 font-bold focus:ring-2 focus:ring-black outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-gray-600 mb-1">Forma de Pagamento</label>
-                  <select
-                    value={asaasForma}
-                    onChange={(e) => setAsaasForma(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs text-gray-900 font-bold bg-white focus:ring-2 focus:ring-black outline-none"
-                  >
-                    <option value="PIX">PIX</option>
-                    <option value="BOLETO">Boleto Bancário</option>
-                    <option value="CREDIT_CARD">Cartão de Crédito</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-gray-600 mb-1">Vencimento da 1ª Parcela</label>
-                <input
-                  type="date"
-                  required
-                  value={asaasVencimento}
-                  onChange={(e) => setAsaasVencimento(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs text-gray-900 font-bold focus:ring-2 focus:ring-black outline-none"
-                />
-              </div>
-
-              <div className="pt-3 flex justify-end space-x-2 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => setModalAsaasAberta(false)}
-                  className="px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={gerandoAsaas}
-                  className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl transition shadow-md"
-                >
-                  {gerandoAsaas ? 'Gerando...' : 'Confirmar & Gerar Cobrança'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* Cobrança pelo Mercado Pago */}
+      {contratoCobranca && (
+        <CobrancaContratoModal contrato={contratoCobranca} onClose={() => setContratoCobranca(null)} onChanged={carregarDados} />
       )}
 
       {/* Modal Preview do Contrato Formatado em PDF ou HTML Completo */}
