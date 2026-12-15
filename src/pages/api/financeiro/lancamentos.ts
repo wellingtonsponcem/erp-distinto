@@ -1,7 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { requireAuth, generateId } from '@/lib/helpers';
 import { query, queryOne, auditLog, requireOwnership } from '@/lib/db';
-import { asaasService } from '@/lib/asaas';
 
 export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, user) => {
   const method = req.method;
@@ -32,49 +31,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       ORDER BY COALESCE(data_pagamento, vencimento) DESC, id DESC
     `, [user.id]);
 
-    // 2. Tenta mesclar transações em tempo real da API do Asaas se estiver configurada
-    let asaasRows: any[] = [];
-    try {
-      if (await asaasService.isConfiguredAsync()) {
-        const asaasRes = await asaasService.listarCobrancas({ limit: 50 });
-        const cobrancasAsaas = asaasRes.data || [];
-
-        // Filtra para incluir apenas cobranças que ainda não foram salvas manualmente no banco local
-        const asaasIdsLocais = new Set(rows.map((r: any) => r.asaas_id || r.asaas_payment_id).filter(Boolean));
-
-        asaasRows = cobrancasAsaas
-          .filter((c: any) => !asaasIdsLocais.has(c.id))
-          .map((c: any) => {
-            const isSaida = c.status === 'REFUNDED' || c.status === 'REFUND_REQUESTED' || c.value < 0;
-            return {
-              id: `asaas_${c.id}`,
-              tipo: isSaida ? 'pagar' : 'receber',
-              descricao: c.description || `Cobrança Asaas ${c.billingType || 'PIX'}`,
-              valor: Math.abs(parseFloat(c.value || 0)),
-              valor_pago: (c.status === 'RECEIVED' || c.status === 'CONFIRMED' || c.status === 'pago') ? Math.abs(parseFloat(c.netValue || c.value || 0)) : 0,
-              categoria: 'Asaas',
-              cliente_fornecedor: c.customerName || 'Cliente Asaas',
-              vencimento: c.dueDate,
-              data_pagamento: c.paymentDate || c.clientPaymentDate || null,
-              status: isSaida ? 'saida' : (c.status === 'RECEIVED' || c.status === 'CONFIRMED' ? 'pago' : c.status === 'OVERDUE' ? 'atrasado' : 'pendente'),
-              conciliado: 1,
-              asaas_id: c.id,
-              conta_id: 'asaas',
-              forma_pagamento: (c.billingType || 'PIX').toLowerCase(),
-            };
-          });
-      }
-    } catch (e: any) {
-      console.warn('Falha ao mesclar Asaas no extrato geral:', e.message);
-    }
-
-    const extratoConsolidado = [...rows, ...asaasRows].sort((a, b) => {
-      const dataA = new Date(a.data_pagamento || a.vencimento || 0).getTime();
-      const dataB = new Date(b.data_pagamento || b.vencimento || 0).getTime();
-      return dataB - dataA;
-    });
-
-    return res.status(200).json(extratoConsolidado);
+    return res.status(200).json(rows);
   }
 
   if (method === 'POST') {
@@ -82,13 +39,6 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
     d.criado_por = user.id;
     if (!d.descricao || !d.valor || !d.vencimento) {
       return res.status(422).json({ erro: 'Descrição, valor e vencimento são obrigatórios' });
-    }
-
-    if (d.asaas_id) {
-      const existing = await queryOne('SELECT id FROM lancamentos WHERE asaas_id = $1 LIMIT 1', [d.asaas_id]);
-      if (existing) {
-        return res.status(409).json({ erro: 'Esta cobrança do Asaas já foi importada anteriormente.' });
-      }
     }
 
     const modalidade = d.modalidade || 'avista';
@@ -133,32 +83,6 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
     const d = req.body || {};
     if (!d.id) return res.status(422).json({ erro: 'ID obrigatório' });
     if (!(await requireOwnership('lancamentos', d.id, user))) return res.status(403).json({ erro: 'Acesso negado: registro pertence a outro usuário' });
-
-    // Lançamento virtual em tempo real do Asaas
-    if (d.id.startsWith('asaas_')) {
-      const realAsaasId = d.id.replace('asaas_', '');
-      const idNovo = generateId();
-      await query(
-        `INSERT INTO lancamentos (
-          id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor,
-          vencimento, data_pagamento, status, conciliado, asaas_id, conta_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, $11, 'asaas')`,
-        [
-          idNovo,
-          d.tipo || 'receber',
-          d.descricao,
-          parseFloat(d.valor || 0),
-          parseFloat(d.valor_pago || d.valor || 0),
-          d.categoria || 'Asaas',
-          d.cliente_fornecedor || 'Cliente Asaas',
-          d.vencimento,
-          d.data_pagamento || d.vencimento,
-          d.status || 'pago',
-          realAsaasId,
-        ]
-      );
-      return res.status(200).json({ ok: true });
-    }
 
     const old = await queryOne('SELECT * FROM lancamentos WHERE id = $1 LIMIT 1', [d.id]);
     if (!old) return res.status(404).json({ erro: 'Lançamento não encontrado' });
@@ -216,11 +140,6 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
     if (ids.length === 0) return res.status(422).json({ erro: 'ID obrigatório' });
     for (const oid of ids) {
       if (!(await requireOwnership('lancamentos', String(oid), user))) return res.status(403).json({ erro: `Acesso negado no registro ${oid}` });
-    }
-
-    // Bloquear exclusão de itens virtuais do Asaas
-    if (ids.some((id: string) => id.startsWith('asaas_'))) {
-      return res.status(422).json({ erro: 'Cobranças sincronizadas em tempo real do Asaas não podem ser excluídas.' });
     }
 
     // Bloquear exclusão de itens conciliados gravados no banco

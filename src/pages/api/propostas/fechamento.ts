@@ -5,7 +5,7 @@ import { formatarMoeda } from '@/lib/propostas/common';
 
 /**
  * Port de api/propostas/fechamento.php — salva os dados de fechamento (plano,
- * valor, condições, Asaas) de uma proposta.
+ * valor, condições, cobrança) de uma proposta.
  */
 
 function decimalFormulario(valor: any): number {

@@ -1005,11 +1005,11 @@ export const PropostasView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Fechamento / Contrato / Asaas */}
+              {/* Fechamento / Contrato / Cobrança */}
               <div className="bg-white/5 rounded-3xl p-6 border border-white/5 mb-8">
                 <div className="flex items-start justify-between gap-4 mb-6">
                   <div>
-                    <h3 className="text-[10px] font-black text-zinc-500 uppercase tracking-widest mb-2">Fechamento, contrato e Asaas</h3>
+                    <h3 className="text-[10px] font-black text-zinc-500 uppercase tracking-widest mb-2">Fechamento, contrato e cobrança</h3>
                     <p className="text-xs text-zinc-500">Dados usados para gerar contrato, assinatura e cobrança.</p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-widest">
@@ -1036,9 +1036,9 @@ export const PropostasView: React.FC = () => {
                     <input value={fechamentoForm.valor_total} onChange={(e) => setFechamentoForm((f) => ({ ...f, valor_total: e.target.value }))} type="text" className={inputCls} placeholder="R$ 0,00" />
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest block mb-2">Cobrança Asaas</label>
+                    <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest block mb-2">Forma de cobrança</label>
                     <select value={fechamentoForm.asaas_billing_type} onChange={(e) => setFechamentoForm((f) => ({ ...f, asaas_billing_type: e.target.value }))} className={inputCls}>
-                      <option value="UNDEFINED">Cliente escolhe no Asaas</option>
+                      <option value="UNDEFINED">A definir</option>
                       <option value="PIX">Pix</option>
                       <option value="BOLETO">Boleto</option>
                       <option value="CREDIT_CARD">Cartão de crédito</option>
