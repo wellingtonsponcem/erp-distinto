@@ -1,0 +1,17 @@
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { safeTimingEqual } from '@/lib/helpers';
+import { mercadoPagoConfigurado } from '@/lib/mercadopago';
+import { conferirCobrancasAbertas, emitirCobrancasPendentes } from '@/lib/cobrancas';
+
+// Rotina diária (vercel.json → crons): confere pagamentos em aberto e gera as cobranças
+// das parcelas que vencem nos próximos dias. A Vercel envia "Authorization: Bearer <CRON_SECRET>".
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const segredo = process.env.CRON_SECRET || '';
+  const recebido = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!segredo || !safeTimingEqual(recebido, segredo)) return res.status(401).json({ erro: 'Não autorizado' });
+  if (!mercadoPagoConfigurado()) return res.status(503).json({ erro: 'MERCADOPAGO_ACCESS_TOKEN não configurado.' });
+
+  const conferidas = await conferirCobrancasAbertas();
+  const emitidas = await emitirCobrancasPendentes();
+  return res.status(200).json({ ok: true, conferidas, emitidas });
+}

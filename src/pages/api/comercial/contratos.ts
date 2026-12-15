@@ -4,6 +4,14 @@ import { query, queryOne } from '@/lib/db';
 import { generateId } from '@/lib/helpers';
 import { assinafyService } from '@/lib/assinafy';
 import { renderContractForRow, gerarNumeroContrato } from '@/lib/contract-template';
+import { mercadoPagoConfigurado } from '@/lib/mercadopago';
+import {
+  validarParcelas,
+  criarParcelasContrato,
+  emitirCobrancasPendentes,
+  prepararNovaCobranca,
+  conferirCobrancasAbertas,
+} from '@/lib/cobrancas';
 
 export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, user) => {
   const method = req.method;
@@ -161,13 +169,108 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         return res.status(200).json({ ok: true, mensagem: 'Contrato revertido para Rascunho com sucesso!' });
       }
 
-      // AÇÃO 3: GERAR COBRANÇA ASAAS (DESABILITADA ATÉ FASE 1 — NÃO GRAVAR COBRANÇA FAKE)
-      if (action === 'gerar_asaas') {
-        return res.status(501).json({
-          ok: false,
-          disabled: true,
-          erro: 'A geração de cobrança Asaas pelo painel de contratos está temporariamente desabilitada até a integração real da Fase 1. Nenhuma cobrança ou lançamento foi criado.',
+      // COBRANÇA (MERCADO PAGO): lista as parcelas do contrato
+      if (action === 'cobrancas') {
+        const { id } = req.body;
+        if (!id) return res.status(422).json({ erro: 'ID do contrato é obrigatório' });
+        const parcelas = await query<any>(
+          `SELECT id, descricao, valor, valor_pago, vencimento, data_pagamento, status, forma_cobranca, parcela_atual, total_parcelas,
+            gateway_order_id, gateway_url, gateway_codigo, gateway_status, gateway_expira_em, gateway_gerado_em, gateway_erro, cobranca_enviada_em
+           FROM lancamentos WHERE contrato_id = ? AND gateway = 'mercadopago' ORDER BY parcela_atual`,
+          [id]
+        );
+        return res.status(200).json({ ok: true, parcelas });
+      }
+
+      // COBRANÇA (MERCADO PAGO): cria as parcelas do contrato assinado e já gera as que vencem logo
+      if (action === 'gerar_cobranca') {
+        const { id, pagador, parcelas } = req.body;
+        if (!id) return res.status(422).json({ erro: 'ID do contrato é obrigatório' });
+        if (!mercadoPagoConfigurado()) return res.status(503).json({ erro: 'Mercado Pago não configurado (MERCADOPAGO_ACCESS_TOKEN).' });
+
+        const contrato = await queryOne<any>('SELECT * FROM contratos WHERE id = ? LIMIT 1', [id]);
+        if (!contrato) return res.status(404).json({ erro: 'Contrato não encontrado' });
+        if (contrato.status !== 'assinado') return res.status(409).json({ erro: 'A cobrança só pode ser gerada para contrato assinado.' });
+
+        const lista = (Array.isArray(parcelas) ? parcelas : []).map((p: any) => ({
+          valor: Math.round(Number(p.valor) * 100) / 100,
+          vencimento: String(p.vencimento || ''),
+          forma: String(p.forma || 'boleto') as any,
+        }));
+        const erro = validarParcelas(lista, pagador);
+        if (erro) return res.status(422).json({ erro });
+
+        const existentes = await queryOne<any>(
+          "SELECT COUNT(*) AS n FROM lancamentos WHERE contrato_id = ? AND gateway = 'mercadopago'",
+          [id]
+        );
+        if (Number(existentes?.n || 0) > 0) {
+          return res.status(409).json({ erro: 'Este contrato já tem parcelas de cobrança. Ajuste-as pela lista de parcelas.' });
+        }
+
+        let dadosC: any = {};
+        try {
+          dadosC = typeof contrato.dados_json === 'string' ? JSON.parse(contrato.dados_json) : (contrato.dados_json || {});
+        } catch (e) {}
+        dadosC.pagador = {
+          nome: String(pagador.nome || '').trim(),
+          email: String(pagador.email || '').trim(),
+          cpf_cnpj: String(pagador.cpf_cnpj || '').replace(/\D/g, ''),
+          cep: String(pagador.cep || '').replace(/\D/g, ''),
+          rua: String(pagador.rua || '').trim(),
+          numero: String(pagador.numero || '').trim(),
+          bairro: String(pagador.bairro || '').trim(),
+          cidade: String(pagador.cidade || '').trim(),
+          uf: String(pagador.uf || '').trim().toUpperCase().slice(0, 2),
+        };
+        await query('UPDATE contratos SET dados_json = ?, asaas_cobranca_gerada = 1 WHERE id = ?', [JSON.stringify(dadosC), id]);
+        // O lançamento genérico do contrato inteiro (criado ao marcar como assinado) é substituído pelas parcelas
+        await query("DELETE FROM lancamentos WHERE id = ? AND status <> 'pago'", [`lanc_contrato_${id}`]);
+
+        await criarParcelasContrato({ ...contrato, dados_json: JSON.stringify(dadosC) }, lista, user?.id);
+        const emitidas = await emitirCobrancasPendentes({ contratoId: id });
+        const falhas = emitidas.filter((e) => !e.ok);
+        return res.status(201).json({
+          ok: true,
+          emitidas,
+          mensagem:
+            `${lista.length} parcela(s) criada(s). ${emitidas.filter((e) => e.ok).length} cobrança(s) gerada(s) agora; as demais serão geradas ` +
+            `automaticamente perto do vencimento.` + (falhas.length ? ` ${falhas.length} falharam e serão tentadas de novo.` : ''),
         });
+      }
+
+      // COBRANÇA: gera agora a cobrança de uma parcela (sem esperar a rotina diária)
+      if (action === 'emitir_parcela') {
+        const { lancamento_id } = req.body;
+        if (!lancamento_id) return res.status(422).json({ erro: 'Parcela não informada.' });
+        const r = await emitirCobrancasPendentes({ lancamentoId: String(lancamento_id) });
+        if (!r.length) return res.status(409).json({ erro: 'Parcela já tem cobrança, está paga ou atingiu o limite de tentativas.' });
+        return r[0].ok ? res.status(200).json({ ok: true, ...r[0] }) : res.status(502).json({ erro: r[0].erro });
+      }
+
+      // COBRANÇA: descarta a cobrança atual da parcela (cancela no Mercado Pago) e gera outra
+      if (action === 'refazer_parcela') {
+        const { lancamento_id, vencimento, forma } = req.body;
+        if (!lancamento_id) return res.status(422).json({ erro: 'Parcela não informada.' });
+        if (vencimento && !/^\d{4}-\d{2}-\d{2}$/.test(vencimento)) return res.status(422).json({ erro: 'Vencimento inválido.' });
+        if (forma && !['boleto', 'pix', 'cartao'].includes(forma)) return res.status(422).json({ erro: 'Forma inválida.' });
+        try {
+          await prepararNovaCobranca(String(lancamento_id), vencimento || undefined, forma || undefined);
+        } catch (e: any) {
+          return res.status(409).json({ erro: e.message });
+        }
+        const r = await emitirCobrancasPendentes({ lancamentoId: String(lancamento_id) });
+        return r[0]?.ok ? res.status(200).json({ ok: true, ...r[0] }) : res.status(502).json({ erro: r[0]?.erro || 'Falha ao gerar a nova cobrança.' });
+      }
+
+      // COBRANÇA: confere agora no Mercado Pago a situação das cobranças em aberto
+      if (action === 'conferir_cobrancas') {
+        return res.status(200).json({ ok: true, resultado: await conferirCobrancasAbertas() });
+      }
+
+      // Asaas foi descontinuado (dez/2026): cobrança agora é pelo Mercado Pago
+      if (action === 'gerar_asaas') {
+        return res.status(410).json({ ok: false, erro: 'O Asaas não é mais usado. Gere a cobrança pelo Mercado Pago.' });
       }
 
       // AÇÃO: SINCRONIZAR ANDAMENTO DAS ASSINATURAS COM O ASSINAFY
@@ -375,12 +478,13 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       );
 
       if (statusFinal === 'assinado' || statusFinal === 'aceita') {
+        const temParcelas = Number(atual.asaas_cobranca_gerada || 0) === 1;
         if (proposta_id) {
           try {
             await query(`UPDATE propostas SET status = 'aprovada' WHERE id = ?`, [proposta_id]);
           } catch (e) {}
         }
-        if (valNum > 0) {
+        if (valNum > 0 && !temParcelas) {
           try {
             const lancId = `lanc_contrato_${id}`;
             const hojeStr = new Date().toISOString().split('T')[0];

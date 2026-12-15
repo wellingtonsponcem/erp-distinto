@@ -400,6 +400,36 @@ export async function initTables() {
     try { await p.query(`ALTER TABLE log_webhooks_assinafy ADD COLUMN event_key VARCHAR(191) NULL;`); } catch (e) {}
     try { await p.query(`CREATE UNIQUE INDEX uq_log_webhooks_assinafy_event_key ON log_webhooks_assinafy (event_key);`); } catch (e) {}
 
+    // 17. Cobrança via Mercado Pago (parcelas dos contratos viram lançamentos com cobrança no gateway)
+    for (const col of [
+      'contrato_id VARCHAR(64) NULL',
+      'gateway VARCHAR(20) NULL',
+      'forma_cobranca VARCHAR(20) NULL',
+      'gateway_order_id VARCHAR(100) NULL',
+      'gateway_payment_id VARCHAR(100) NULL',
+      'gateway_url TEXT NULL',
+      'gateway_codigo TEXT NULL',
+      'gateway_status VARCHAR(40) NULL',
+      'gateway_expira_em DATETIME NULL',
+      'gateway_gerado_em DATETIME NULL',
+      'gateway_tentativas INT DEFAULT 0',
+      'gateway_erro TEXT NULL',
+      'cobranca_enviada_em DATETIME NULL',
+    ]) {
+      try { await p.query(`ALTER TABLE lancamentos ADD COLUMN ${col};`); } catch (e) {}
+    }
+    try { await p.query(`CREATE INDEX idx_lancamentos_contrato_id ON lancamentos (contrato_id);`); } catch (e) {}
+    try { await p.query(`CREATE INDEX idx_lancamentos_gateway_order ON lancamentos (gateway_order_id);`); } catch (e) {}
+    await p.query(`
+      CREATE TABLE IF NOT EXISTS log_webhooks_mercadopago (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        event_key VARCHAR(191) UNIQUE,
+        evento VARCHAR(100) NULL,
+        payload LONGTEXT NULL,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+
   } catch (err: any) {
     console.error('Erro ao inicializar tabelas MySQL:', err.message);
   }
