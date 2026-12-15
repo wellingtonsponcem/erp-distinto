@@ -58,13 +58,11 @@ function verifyAssinafyRequest(req: NextApiRequest, rawBody: Buffer, secret: str
     const ts = parseInt(swTimestamp, 10);
     if (!Number.isNaN(ts) && Math.abs(Date.now() / 1000 - ts) <= 24 * 60 * 60) {
       // A Assinafy envia o segredo como whsec_<base64 da chave>
-      let key = secret;
+      // (bytes crus: converter para texto corrompe a chave e toda entrega era recusada com 401)
+      let key: Buffer | string = secret;
       if (secret.startsWith('whsec_')) {
-        const b64 = secret.slice('whsec_'.length);
-        try {
-          const decoded = Buffer.from(b64, 'base64');
-          if (decoded.length > 0) key = decoded.toString('utf8');
-        } catch {}
+        const decoded = Buffer.from(secret.slice('whsec_'.length), 'base64');
+        if (decoded.length > 0) key = decoded;
       }
       const signedContent = `${swId}.${swTimestamp}.${rawBody.toString('utf8')}`;
       const expected = crypto.createHmac('sha256', key).update(signedContent).digest('base64');
@@ -199,48 +197,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   if (!verifyAssinafyRequest(req, rawBody, secret)) {
-    // Diagnóstico: grava como veio a requisição para calibrar a verificação
-    try {
-      const swId = ((req.headers['webhook-id'] as string) || '').trim();
-      const swTs = ((req.headers['webhook-timestamp'] as string) || '').trim();
-      const swSig = ((req.headers['webhook-signature'] as string) || '').trim();
-      let key: Buffer | string = secret;
-      if (secret.startsWith('whsec_')) {
-        try {
-          const d = Buffer.from(secret.slice(6), 'base64');
-          if (d.length > 0) key = d;
-        } catch {}
-      }
-      const signedContent = `${swId}.${swTs}.${rawBody.toString('utf8')}`;
-      const diag: any = {
-        headers: {
-          'webhook-id': swId,
-          'webhook-timestamp': swTs,
-          'webhook-signature': swSig.slice(0, 300),
-          'x-assinafy-signature': ((req.headers['x-assinafy-signature'] as string) || '').slice(0, 300),
-          'content-type': req.headers['content-type'] || '',
-          keys: Object.keys(req.headers),
-        },
-        secretInfo: { prefix: secret.slice(0, 12), len: secret.length, whsec: secret.startsWith('whsec_') },
-        bodyStart: rawBody.toString('utf8').slice(0, 300),
-        variants: {},
-      };
-      if (swId && swTs) {
-        diag.variants = {
-          'hmac-b64-wholeSecret': crypto.createHmac('sha256', secret).update(signedContent).digest('base64'),
-          'hmac-b64-decodedKey': crypto.createHmac('sha256', key).update(signedContent).digest('base64'),
-          'hmac-hex-decodedKey': crypto.createHmac('sha256', key).update(signedContent).digest('hex'),
-          'hmac-b64-tsBody': crypto.createHmac('sha256', key).update(`${swTs}.${rawBody.toString('utf8')}`).digest('base64'),
-          'hmac-b64-bodyOnly': crypto.createHmac('sha256', key).update(rawBody.toString('utf8')).digest('base64'),
-        };
-      }
-      await query(
-        'INSERT INTO log_webhooks_assinafy (event_key, evento, payload) VALUES (?, ?, ?)',
-        [`dbg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, 'assinatura_rejeitada', JSON.stringify(diag)]
-      );
-    } catch (e: any) {
-      console.error('Falha ao gravar diagnóstico de assinatura:', e?.message);
-    }
     return res.status(401).json({ erro: 'Assinatura ou token do webhook Assinafy inválido.' });
   }
 
