@@ -6,7 +6,6 @@ import { LancamentosView } from '@/components/LancamentosView';
 import { ContasBancariasView } from '@/components/ContasBancariasView';
 import { CustosFixosView } from '@/components/CustosFixosView';
 import { ClientesView } from '@/components/ClientesView';
-import { AsaasView } from '@/components/AsaasView';
 import { PropostasView } from '@/components/PropostasView';
 import { OrcamentosView } from '@/components/OrcamentosView';
 import { OrcamentosAlbumView } from '@/components/OrcamentosAlbumView';
@@ -172,8 +171,6 @@ export default function Home() {
         return <CustosFixosView />;
       case 'clientes':
         return <ClientesView />;
-      case 'asaas':
-        return <AsaasView />;
       case 'propostas':
       case 'propostas_web':
         return <PropostasView />;

@@ -80,7 +80,7 @@ export const ContasBancariasView: React.FC = () => {
         <div className="bg-[#0c0c0c] p-12 rounded-2xl border border-white/10 text-center">
           <span className="material-symbols-outlined text-4xl text-zinc-600 mb-2 leading-none">account_balance</span>
           <p className="text-sm font-bold text-white">Nenhuma conta bancária cadastrada.</p>
-          <p className="text-xs text-zinc-400 mt-1 mb-4">Cadastre suas contas (Itaú, Bradesco, Asaas, Nubank) para conciliação.</p>
+          <p className="text-xs text-zinc-400 mt-1 mb-4">Cadastre suas contas (Itaú, Bradesco, Mercado Pago, Nubank) para conciliação.</p>
           <button
             onClick={() => setModalAberta(true)}
             className="px-4 py-2 bg-white text-black rounded-xl text-xs font-bold hover:bg-zinc-200 transition"
@@ -144,7 +144,7 @@ export const ContasBancariasView: React.FC = () => {
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
                   className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-xl text-xs text-white placeholder-zinc-500 focus:border-white outline-none"
-                  placeholder="Ex: Itaú Unibanco, Asaas, Caixa Físico"
+                  placeholder="Ex: Itaú Unibanco, Mercado Pago, Caixa Físico"
                 />
               </div>
 
@@ -158,7 +158,7 @@ export const ContasBancariasView: React.FC = () => {
                   >
                     <option value="corrente">Conta Corrente</option>
                     <option value="poupanca">Poupança</option>
-                    <option value="pagamento">Pagamento (Asaas/Stripe)</option>
+                    <option value="pagamento">Pagamento (Mercado Pago)</option>
                     <option value="caixa">Caixa Físico</option>
                   </select>
                 </div>

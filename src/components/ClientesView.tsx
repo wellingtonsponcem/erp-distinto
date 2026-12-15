@@ -64,7 +64,7 @@ export const ClientesView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight">Gestão de Clientes</h2>
-          <p className="text-xs text-zinc-400 mt-1">Base de dados de clientes, documentos e identificadores Asaas</p>
+          <p className="text-xs text-zinc-400 mt-1">Base de dados de clientes e documentos</p>
         </div>
 
         <button
@@ -98,7 +98,6 @@ export const ClientesView: React.FC = () => {
                 <th className="py-3 px-4">E-mail</th>
                 <th className="py-3 px-4">Telefone / WhatsApp</th>
                 <th className="py-3 px-4">CPF / CNPJ</th>
-                <th className="py-3 px-4">ID Asaas</th>
                 <th className="py-3 px-4 text-right">Ação</th>
               </tr>
             </thead>
@@ -109,15 +108,6 @@ export const ClientesView: React.FC = () => {
                   <td className="py-3 px-4 text-zinc-400">{c.email || '—'}</td>
                   <td className="py-3 px-4 text-zinc-400 font-mono">{c.telefone || '—'}</td>
                   <td className="py-3 px-4 text-zinc-400 font-mono">{c.cpf_cnpj || '—'}</td>
-                  <td className="py-3 px-4">
-                    {c.asaas_customer_id ? (
-                      <span className="px-2 py-0.5 bg-emerald-950/80 text-emerald-400 border border-emerald-500/30 font-mono text-[10px] font-bold rounded">
-                        {c.asaas_customer_id}
-                      </span>
-                    ) : (
-                      <span className="text-zinc-600">—</span>
-                    )}
-                  </td>
                   <td className="py-3 px-4 text-right">
                     <button
                       onClick={() => handleExcluir(c.id)}

@@ -3,8 +3,6 @@ import React, { useEffect, useState } from 'react';
 export const DashboardView: React.FC = () => {
   const [lancamentos, setLancamentos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saldoAsaas, setSaldoAsaas] = useState<number | null>(null);
-  const [asaasConfigurado, setAsaasConfigurado] = useState<boolean>(false);
   const [metricas, setMetricas] = useState({ clientes: 0, fornecedores: 0, oportunidades: 0, propostas: 0 });
 
   // Filtro de período da tabela do Dashboard (Padrão: 'semana')
@@ -32,18 +30,6 @@ export const DashboardView: React.FC = () => {
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
-
-    fetch('/api/financeiro/asaas-balance')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.ok) {
-          setSaldoAsaas(data.saldo);
-          setAsaasConfigurado(true);
-        } else {
-          setAsaasConfigurado(false);
-        }
-      })
-      .catch(() => {});
 
     fetch('/api/dashboard/metricas')
       .then((res) => res.json())
@@ -173,7 +159,7 @@ export const DashboardView: React.FC = () => {
     .reduce((acc, l) => acc + parseFloat(l.valor_pago || 0), 0);
 
   const saldoLocal = totalRecebido - totalPago;
-  const exibeSaldo = saldoAsaas !== null ? saldoAsaas : saldoLocal;
+  const exibeSaldo = saldoLocal;
 
   const pendentes = lancamentos.filter((l) => l.status === 'pendente' || l.status === 'atrasado');
 
@@ -267,7 +253,7 @@ export const DashboardView: React.FC = () => {
                 <div className="flex items-center space-x-2">
                   <h3 className="text-base font-bold text-white">Fluxo de Caixa Consolidado</h3>
                   <span className="bg-emerald-950/60 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold uppercase border border-emerald-500/30">
-                    {asaasConfigurado ? 'ASAAS LIVE' : 'CAIXA LOCAL'}
+                    CAIXA LOCAL
                   </span>
                 </div>
                 <p className="text-xs text-zinc-400 mt-0.5">Visão consolidada de entradas e liquidações</p>

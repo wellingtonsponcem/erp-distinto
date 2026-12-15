@@ -22,7 +22,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ user, activeTab, setActiveTab,
         { id: 'lancamentos', label: 'Lançamentos', icon: 'receipt_long' },
         { id: 'bancos', label: 'Bancos', icon: 'account_balance' },
         { id: 'custos_fixos', label: 'Custos Fixos', icon: 'calculate' },
-        { id: 'asaas', label: 'Asaas Pagamentos', icon: 'payments' },
       ],
     },
     {

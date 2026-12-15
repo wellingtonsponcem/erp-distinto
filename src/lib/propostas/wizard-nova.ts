@@ -598,7 +598,7 @@ ${pkgCards}
                                     <option value="cinematic" x-show="showCinematic">Experiência Cinematic</option>
                                     <option value="essencial" x-show="showEssencial">Registro Essencial</option>
                                 </select>
-                                <p class="text-[10px] text-zinc-500 mt-2">Escolha qual pacote será usado ao gerar contrato, Asaas e próximos passos.</p>
+                                <p class="text-[10px] text-zinc-500 mt-2">Escolha qual pacote será usado ao gerar contrato, cobrança e próximos passos.</p>
                             </div>
                         </div>
 

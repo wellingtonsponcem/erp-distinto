@@ -45,7 +45,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
 
         if (st === 'aprovada' || st === 'aceita') {
           if (val > 0) {
-            recomendacao = '🎉 Proposta Aprovada! O próximo passo recomendado é verificar o contrato e gerar a cobrança financeira no Asaas.';
+            recomendacao = '🎉 Proposta Aprovada! O próximo passo recomendado é verificar o contrato e gerar a cobrança pelo Mercado Pago.';
           } else {
             recomendacao = '⚠️ Proposta Aprovada, porém sem valor total. Defina o valor final dos pacotes no fechamento.';
           }

@@ -22,14 +22,6 @@
       "destination": "/b2b/:slug"
     },
     {
-      "source": "/sistema/api/financeiro/webhook_asaas.php",
-      "destination": "/api/financeiro/webhook-asaas"
-    },
-    {
-      "source": "/api/financeiro/webhook_asaas.php",
-      "destination": "/api/financeiro/webhook-asaas"
-    },
-    {
       "source": "/sistema/api/contratos/webhook_assinafy.php",
       "destination": "/api/contratos/webhook-assinafy"
     },
