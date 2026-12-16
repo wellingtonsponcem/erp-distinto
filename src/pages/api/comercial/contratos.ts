@@ -6,9 +6,11 @@ import { assinafyService } from '@/lib/assinafy';
 import { renderContractForRow, gerarNumeroContrato } from '@/lib/contract-template';
 import { mercadoPagoConfigurado } from '@/lib/mercadopago';
 import { sincronizarContratoFinpo } from '@/lib/finpo';
+import { idLancamentoContrato } from '@/lib/lancamento-ids';
 import {
-  validarParcelas,
-  criarParcelasContrato,
+  gerarCobrancaContrato,
+  gerarCobrancaAutomatica,
+  normalizarParcelas,
   emitirCobrancasPendentes,
   prepararNovaCobranca,
   conferirCobrancasAbertas,
@@ -187,61 +189,25 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       if (action === 'gerar_cobranca') {
         const { id, pagador, parcelas } = req.body;
         if (!id) return res.status(422).json({ erro: 'ID do contrato é obrigatório' });
-        if (!mercadoPagoConfigurado()) return res.status(503).json({ erro: 'Mercado Pago não configurado (MERCADOPAGO_ACCESS_TOKEN).' });
-
-        const contrato = await queryOne<any>('SELECT * FROM contratos WHERE id = ? LIMIT 1', [id]);
-        if (!contrato) return res.status(404).json({ erro: 'Contrato não encontrado' });
-        if (contrato.status !== 'assinado') return res.status(409).json({ erro: 'A cobrança só pode ser gerada para contrato assinado.' });
-
-        const lista = (Array.isArray(parcelas) ? parcelas : []).map((p: any) => ({
-          valor: Math.round(Number(p.valor) * 100) / 100,
-          vencimento: String(p.vencimento || ''),
-          forma: String(p.forma || 'boleto') as any,
-        }));
-        const erro = validarParcelas(lista, pagador);
-        if (erro) return res.status(422).json({ erro });
-
-        const existentes = await queryOne<any>(
-          "SELECT COUNT(*) AS n FROM lancamentos WHERE contrato_id = ? AND gateway = 'mercadopago'",
-          [id]
-        );
-        if (Number(existentes?.n || 0) > 0) {
-          return res.status(409).json({ erro: 'Este contrato já tem parcelas de cobrança. Ajuste-as pela lista de parcelas.' });
-        }
-
-        let dadosC: any = {};
+        let r: any;
         try {
-          dadosC = typeof contrato.dados_json === 'string' ? JSON.parse(contrato.dados_json) : (contrato.dados_json || {});
-        } catch (e) {}
-        dadosC.pagador = {
-          nome: String(pagador.nome || '').trim(),
-          email: String(pagador.email || '').trim(),
-          cpf_cnpj: String(pagador.cpf_cnpj || '').replace(/\D/g, ''),
-          cep: String(pagador.cep || '').replace(/\D/g, ''),
-          rua: String(pagador.rua || '').trim(),
-          numero: String(pagador.numero || '').trim(),
-          bairro: String(pagador.bairro || '').trim(),
-          cidade: String(pagador.cidade || '').trim(),
-          uf: String(pagador.uf || '').trim().toUpperCase().slice(0, 2),
-        };
-        await query('UPDATE contratos SET dados_json = ?, asaas_cobranca_gerada = 1 WHERE id = ?', [JSON.stringify(dadosC), id]);
-        // O lançamento genérico do contrato inteiro (criado ao marcar como assinado) é substituído pelas parcelas
-        await query("DELETE FROM lancamentos WHERE id = ? AND status <> 'pago'", [`lanc_contrato_${id}`]);
-
-        await criarParcelasContrato({ ...contrato, dados_json: JSON.stringify(dadosC) }, lista, user?.id);
-        const emitidas = await emitirCobrancasPendentes({ contratoId: id });
-        await sincronizarContratoFinpo(id);
-        const falhas = emitidas.filter((e) => !e.ok);
+          r = await gerarCobrancaContrato(String(id), normalizarParcelas(parcelas), pagador || {}, user?.id);
+        } catch (e: any) {
+          const msg = e?.message || 'Falha ao gerar a cobrança.';
+          const cod = /não configurado/.test(msg) ? 503 : /não encontrado/.test(msg) ? 404 : /assinado|já tem parcelas/.test(msg) ? 409 : 422;
+          return res.status(cod).json({ erro: msg });
+        }
+        const emitidas = r.emitidas;
+        const falhas = emitidas.filter((e: any) => !e.ok);
         return res.status(201).json({
           ok: true,
           emitidas,
           mensagem:
-            `${lista.length} parcela(s) criada(s). ${emitidas.filter((e) => e.ok).length} cobrança(s) gerada(s) agora; as demais serão geradas ` +
+            `${r.parcelas} parcela(s) criada(s). ${emitidas.filter((e: any) => e.ok).length} cobrança(s) gerada(s) agora; as demais serão geradas ` +
             `automaticamente perto do vencimento.` + (falhas.length ? ` ${falhas.length} falharam e serão tentadas de novo.` : ''),
         });
       }
 
-      // COBRANÇA: gera agora a cobrança de uma parcela (sem esperar a rotina diária)
       if (action === 'emitir_parcela') {
         const { lancamento_id } = req.body;
         if (!lancamento_id) return res.status(422).json({ erro: 'Parcela não informada.' });
@@ -313,6 +279,15 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
               'UPDATE contratos SET status = ?, assinafy_status = ?, dados_json = ? WHERE id = ?',
               [novoStatus, doc.status, JSON.stringify(dadosC), c.id]
             );
+            // Acabou de ficar assinado: aprova a proposta e gera a cobrança prevista no contrato
+            if (novoStatus === 'assinado' && statusNormalizadoAtual !== 'assinado') {
+              if (c.proposta_id) {
+                try {
+                  await query(`UPDATE propostas SET status = 'aprovada' WHERE id = ?`, [c.proposta_id]);
+                } catch (e) {}
+              }
+              await gerarCobrancaAutomatica(c.id);
+            }
             resultado.push({ id: c.id, status: novoStatus, assinafy_assinaturas: dadosC.assinafy_assinaturas });
           } catch (e: any) {
             resultado.push({ id: c.id, erro: e.message });
@@ -389,18 +364,19 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         }
         if (valNum > 0) {
           try {
-            const lancId = `lanc_contrato_${id}`;
+            const lancId = idLancamentoContrato(id);
             const hojeStr = new Date().toISOString().split('T')[0];
             await query(
               `INSERT INTO lancamentos (
-                id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao
-              ) VALUES (?, 'receber', ?, ?, 0.00, 'Serviços', ?, ?, 'pendente', ?)
+                id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao, contrato_id
+              ) VALUES (?, 'receber', ?, ?, 0.00, 'Serviços', ?, ?, 'pendente', ?, ?)
               ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
-              [lancId, `Contrato: ${titleFinal}`, valNum, cliente_nome || 'Cliente', hojeStr, `Ref. Contrato: ${id}`]
+              [lancId, `Contrato: ${titleFinal}`, valNum, cliente_nome || 'Cliente', hojeStr, `Ref. Contrato: ${id}`, id]
             );
             await sincronizarContratoFinpo(id);
           } catch (e) {}
         }
+        if (statusNorm === 'assinado') await gerarCobrancaAutomatica(id);
       }
 
       return res.status(201).json({ ok: true, id });
@@ -489,18 +465,19 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         }
         if (valNum > 0 && !temParcelas) {
           try {
-            const lancId = `lanc_contrato_${id}`;
+            const lancId = idLancamentoContrato(id);
             const hojeStr = new Date().toISOString().split('T')[0];
             await query(
               `INSERT INTO lancamentos (
-                id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao
-              ) VALUES (?, 'receber', ?, ?, 0.00, 'Serviços', ?, ?, 'pendente', ?)
+                id, tipo, descricao, valor, valor_pago, categoria, cliente_fornecedor, vencimento, status, observacao, contrato_id
+              ) VALUES (?, 'receber', ?, ?, 0.00, 'Serviços', ?, ?, 'pendente', ?, ?)
               ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
-              [lancId, `Contrato: ${titulo}`, valNum, cliente_nome || 'Cliente', hojeStr, `Ref. Contrato: ${id}`]
+              [lancId, `Contrato: ${titulo}`, valNum, cliente_nome || 'Cliente', hojeStr, `Ref. Contrato: ${id}`, id]
             );
             await sincronizarContratoFinpo(id);
           } catch (e) {}
         }
+        if (statusFinal === 'assinado' && atual.status !== 'assinado') await gerarCobrancaAutomatica(id);
       }
 
       return res.status(200).json({ ok: true });
