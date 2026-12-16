@@ -116,8 +116,11 @@ function verifyAssinafyRequest(req: NextApiRequest, rawBody: Buffer, secret: str
   return tokenCandidates.some((t) => safeTimingEqual(t.trim(), secret));
 }
 
-function extractDocumentId(d: any): string {
+// A Assinafy manda o documento em `object` (o `id` da raiz é o do EVENTO, não do documento)
+export function extractDocumentId(d: any): string {
   const candidates = [
+    d?.object?.type === 'Document' ? d?.object?.id : undefined,
+    d?.object?.assignment?.document_id,
     d?.document_id,
     d?.documentId,
     d?.document?.id,
@@ -136,8 +139,9 @@ function extractDocumentId(d: any): string {
   return '';
 }
 
-function extractSigners(d: any): any[] {
+export function extractSigners(d: any): any[] {
   const candidates = [
+    d?.object?.assignment?.signers,
     d?.signers,
     d?.assignments,
     d?.recipients,
@@ -158,7 +162,7 @@ function extractSigners(d: any): any[] {
   return [];
 }
 
-function isSignerSigned(s: any): boolean {
+export function isSignerSigned(s: any): boolean {
   if (!s || typeof s !== 'object') return false;
   const st = String(s.status ?? s.signature_status ?? s.signing_status ?? '')
     .trim()
@@ -258,7 +262,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const eventNorm = String(payload?.event || '').trim().toLowerCase();
-    const statusNorm = String(payload?.status || payload?.data?.status || payload?.document?.status || '')
+    const statusNorm = String(payload?.status || payload?.data?.status || payload?.document?.status || payload?.object?.status || '')
       .trim()
       .toLowerCase();
 
