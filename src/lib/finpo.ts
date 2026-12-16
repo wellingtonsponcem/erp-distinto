@@ -1,4 +1,5 @@
 import { queryDireto } from './db';
+import { idLancamentoContrato, ehLancamentoContrato } from './lancamento-ids';
 
 // Leva as parcelas a receber de cada contrato para o "a receber" do Finpo (gestor financeiro pessoal).
 // O Ganpo lê esse a receber do Finpo pela integração que já existe, então enxerga as mesmas parcelas.
@@ -34,9 +35,9 @@ export function descricaoParcela(l: any): string {
 export function parcelasParaFinpo(lancamentos: any[]): ParcelaFinpo[] {
   const ativos = lancamentos.filter((l) => l.tipo === 'receber' && l.status !== 'cancelado' && Number(l.valor) > 0);
   // Quando o contrato já tem as parcelas do Mercado Pago, o lançamento genérico do contrato inteiro não vale
-  const temParcelas = ativos.some((l) => !String(l.id).startsWith('lanc_contrato_'));
+  const temParcelas = ativos.some((l) => !ehLancamentoContrato(l));
   return ativos
-    .filter((l) => !(temParcelas && String(l.id).startsWith('lanc_contrato_')))
+    .filter((l) => !(temParcelas && ehLancamentoContrato(l)))
     .sort((a, b) => ymdDe(a.vencimento).localeCompare(ymdDe(b.vencimento)) || Number(a.parcela_atual || 0) - Number(b.parcela_atual || 0))
     .map((l) => ({
       id: String(l.id),
@@ -56,7 +57,7 @@ export async function sincronizarContratoFinpo(contratoId: string): Promise<{ ok
     const lancamentos = await q<any>(
       `SELECT id, tipo, descricao, valor, vencimento, status, parcela_atual FROM lancamentos
        WHERE tipo = 'receber' AND (contrato_id = ? OR id = ?)`,
-      [contratoId, `lanc_contrato_${contratoId}`]
+      [contratoId, idLancamentoContrato(contratoId)]
     );
     const parcelas = parcelasParaFinpo(lancamentos);
     const res = await fetch(`${String(process.env.FINPO_URL).replace(/\/$/, '')}/api/estado`, {
@@ -90,10 +91,7 @@ export async function sincronizarFinpoPorLancamentos(lancamentos: any[]): Promis
 /** Rotina diária: reenvia todos os contratos com parcelas, para pegar qualquer mudança que tenha escapado. */
 export async function sincronizarTodosFinpo() {
   if (!finpoConfigurado()) return { pulado: true };
-  const rows = await q<any>(
-    `SELECT DISTINCT COALESCE(contrato_id, SUBSTRING(id, 15)) AS cid FROM lancamentos
-     WHERE tipo = 'receber' AND (contrato_id IS NOT NULL OR id LIKE 'lanc\\_contrato\\_%')`
-  );
+  const rows = await q<any>(`SELECT DISTINCT contrato_id AS cid FROM lancamentos WHERE tipo = 'receber' AND contrato_id IS NOT NULL`);
   const resultado: any[] = [];
   for (const r of rows) if (r.cid) resultado.push({ contrato: r.cid, ...(await sincronizarContratoFinpo(String(r.cid))) });
   return resultado;

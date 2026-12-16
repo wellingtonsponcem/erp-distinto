@@ -105,7 +105,10 @@ export default function CobrancaContratoModal({ contrato, onClose, onChanged }: 
 
   useEffect(() => {
     carregar();
-    montar();
+    // Contrato com parcelas previstas: começa por elas; senão, pela divisão sugerida
+    const previstas = Array.isArray(contrato.dados?.parcelas_previstas) ? contrato.dados.parcelas_previstas : [];
+    if (previstas.length) setParcelas(previstas.map((p: any) => ({ valor: fmt(Number(p.valor) || 0), vencimento: String(p.vencimento || ''), forma: (p.forma || 'pix') as Forma })));
+    else montar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -14,6 +14,7 @@ import {
   SituacaoCobranca,
 } from './mercadopago';
 import { sincronizarContratoFinpo } from './finpo';
+import { idParcela, idLancamentoContrato } from './lancamento-ids';
 
 // Fluxo: o contrato assinado vira parcelas (lançamentos "a receber"). A cobrança de cada parcela
 // (boleto, PIX ou link de cartão) só é gerada no Mercado Pago perto do vencimento, porque o boleto
@@ -61,7 +62,7 @@ export async function criarParcelasContrato(contrato: any, parcelas: ParcelaNova
   const ids: string[] = [];
   const nome = contrato.cliente_nome || 'Cliente';
   for (const [i, p] of parcelas.entries()) {
-    const id = `lanc_mp_${contrato.id}_${i + 1}`.slice(0, 64);
+    const id = idParcela(contrato.id, i + 1);
     const rotulo = total === 1 ? 'Parcela única' : i === 0 && total > 1 ? `Sinal (1/${total})` : `Parcela ${i + 1}/${total}`;
     await q(
       `INSERT INTO lancamentos (
@@ -297,4 +298,110 @@ export async function prepararNovaCobranca(lancamentoId: string, novoVencimento?
     [novoVencimento || null, novaForma || null, lancamentoId]
   );
   if (novoVencimento && l.contrato_id) await sincronizarContratoFinpo(String(l.contrato_id));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Geração da cobrança do contrato — usada pelo botão "Gerar cobrança" e, sozinha, quando o
+// contrato fica assinado e já tem as parcelas previstas (dados.parcelas_previstas).
+// ---------------------------------------------------------------------------------------------
+
+const dadosDe = (contrato: any) => {
+  try {
+    return typeof contrato.dados_json === 'string' ? JSON.parse(contrato.dados_json) : contrato.dados_json || {};
+  } catch {
+    return {};
+  }
+};
+
+/** Normaliza as parcelas vindas da tela ou do contrato. */
+export function normalizarParcelas(parcelas: any): ParcelaNova[] {
+  return (Array.isArray(parcelas) ? parcelas : []).map((p: any) => ({
+    valor: Math.round(Number(String(p?.valor ?? '').replace(',', '.')) * 100) / 100,
+    vencimento: String(p?.vencimento || ''),
+    forma: String(p?.forma || 'pix') as FormaCobranca,
+  }));
+}
+
+/** Quem paga, quando o contrato não tem um pagador salvo: o responsável financeiro entre os signatários. */
+export function pagadorPadrao(dados: any, contrato: any): Pagador {
+  if (dados?.pagador?.nome && dados?.pagador?.email) return dados.pagador;
+  const s1 = dados?.signatario_1 || {};
+  const s2 = dados?.signatario_2 || {};
+  const quem = dados?.responsavel_financeiro === 'noiva' && s2.nome ? s2 : s1.nome ? s1 : s2;
+  return {
+    nome: String(quem.nome || contrato?.cliente_nome || '').trim(),
+    email: String(quem.email || contrato?.cliente_email || '').trim(),
+    cpf_cnpj: String(quem.cpf || contrato?.cliente_cpf_cnpj || '').replace(/\D/g, '').slice(0, 14),
+  } as Pagador;
+}
+
+/**
+ * Cria as parcelas do contrato assinado e gera já as que vencem logo. Lança Error com mensagem
+ * para o usuário quando algo impede (sem Mercado Pago, não assinado, dados inválidos, já existe).
+ */
+export async function gerarCobrancaContrato(contratoId: string, parcelas: ParcelaNova[], pagadorInformado: Pagador, userId?: string) {
+  if (!process.env.MERCADOPAGO_ACCESS_TOKEN) throw new Error('Mercado Pago não configurado (MERCADOPAGO_ACCESS_TOKEN).');
+  const contrato = (await q<any>('SELECT * FROM contratos WHERE id = ? LIMIT 1', [contratoId]))[0];
+  if (!contrato) throw new Error('Contrato não encontrado');
+  if (contrato.status !== 'assinado') throw new Error('A cobrança só pode ser gerada para contrato assinado.');
+  const erro = validarParcelas(parcelas, pagadorInformado);
+  if (erro) throw new Error(erro);
+  const existentes = (await q<any>("SELECT COUNT(*) AS n FROM lancamentos WHERE contrato_id = ? AND gateway = 'mercadopago'", [contratoId]))[0];
+  if (Number(existentes?.n || 0) > 0) throw new Error('Este contrato já tem parcelas de cobrança. Ajuste-as pela lista de parcelas.');
+
+  const dados = dadosDe(contrato);
+  const p: any = pagadorInformado;
+  dados.pagador = {
+    nome: String(p.nome || '').trim(),
+    email: String(p.email || '').trim(),
+    cpf_cnpj: String(p.cpf_cnpj || '').replace(/\D/g, ''),
+    cep: String(p.cep || '').replace(/\D/g, ''),
+    rua: String(p.rua || '').trim(),
+    numero: String(p.numero || '').trim(),
+    bairro: String(p.bairro || '').trim(),
+    cidade: String(p.cidade || '').trim(),
+    uf: String(p.uf || '').trim().toUpperCase().slice(0, 2),
+  };
+  await q('UPDATE contratos SET dados_json = ?, asaas_cobranca_gerada = 1 WHERE id = ?', [JSON.stringify(dados), contratoId]);
+  // O lançamento do contrato inteiro (criado ao assinar) é substituído pelas parcelas
+  await q("DELETE FROM lancamentos WHERE id IN (?, ?) AND status <> 'pago'", [idLancamentoContrato(contratoId), `lanc_contrato_${contratoId}`.slice(0, 32)]);
+
+  await criarParcelasContrato({ ...contrato, dados_json: JSON.stringify(dados) }, parcelas, userId);
+  const emitidas = await emitirCobrancasPendentes({ contratoId });
+  await sincronizarContratoFinpo(contratoId);
+  return { parcelas: parcelas.length, emitidas };
+}
+
+/**
+ * Chamada quando o contrato passa a "assinado". Se ele tem as parcelas previstas e ainda não tem
+ * cobrança, gera sozinha. Nunca lança erro: o resultado fica em dados.cobranca_automatica.
+ */
+export async function gerarCobrancaAutomatica(contratoId: string): Promise<{ ok: boolean; motivo?: string; emitidas?: any[] }> {
+  try {
+    const contrato = (await q<any>('SELECT * FROM contratos WHERE id = ? LIMIT 1', [contratoId]))[0];
+    if (!contrato || contrato.status !== 'assinado') return { ok: false, motivo: 'contrato não assinado' };
+    const dados = dadosDe(contrato);
+    const parcelas = normalizarParcelas(dados.parcelas_previstas);
+    if (!parcelas.length) return { ok: false, motivo: 'sem parcelas previstas' };
+    const existentes = (await q<any>("SELECT COUNT(*) AS n FROM lancamentos WHERE contrato_id = ? AND gateway = 'mercadopago'", [contratoId]))[0];
+    if (Number(existentes?.n || 0) > 0) return { ok: false, motivo: 'já tem cobrança' };
+
+    let resultado: { ok: boolean; motivo?: string; emitidas?: any[] };
+    try {
+      const r = await gerarCobrancaContrato(contratoId, parcelas, pagadorPadrao(dados, contrato));
+      resultado = { ok: true, emitidas: r.emitidas };
+    } catch (e: any) {
+      resultado = { ok: false, motivo: e?.message || 'erro ao gerar' };
+    }
+    // registra o resultado sem perder o pagador que gerarCobrancaContrato acabou de gravar
+    const atual = (await q<any>('SELECT dados_json FROM contratos WHERE id = ? LIMIT 1', [contratoId]))[0];
+    const dadosAtuais = dadosDe(atual || {});
+    dadosAtuais.cobranca_automatica = { ok: resultado.ok, motivo: resultado.motivo || null, em: new Date().toISOString() };
+    await q('UPDATE contratos SET dados_json = ? WHERE id = ?', [JSON.stringify(dadosAtuais), contratoId]);
+    if (!resultado.ok) console.warn('[cobranca-automatica]', contratoId, resultado.motivo);
+    return resultado;
+  } catch (e: any) {
+    console.warn('[cobranca-automatica] falhou', contratoId, e?.message);
+    return { ok: false, motivo: e?.message };
+  }
 }

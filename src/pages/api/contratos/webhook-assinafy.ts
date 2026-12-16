@@ -6,6 +6,7 @@ const query = queryDireto;
 const queryOne = async <T = any>(sql: string, params: any[] = []): Promise<T | null> =>
   (await queryDireto<T>(sql, params))[0] ?? null;
 import { safeTimingEqual } from '@/lib/helpers';
+import { gerarCobrancaAutomatica } from '@/lib/cobrancas';
 
 export const config = {
   api: {
@@ -348,6 +349,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           [contrato.proposta_id, 'webhook_assinafy', 'documento', mensagemHistorico]
         );
       } catch {}
+    }
+
+    // Contrato acabou de ficar assinado: gera a cobrança prevista nele (se houver)
+    if (novoStatus === 'assinado' && contrato.status !== 'assinado') {
+      await gerarCobrancaAutomatica(contrato.id);
     }
 
     return res.status(200).json({

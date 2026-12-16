@@ -61,6 +61,8 @@ const [titulo, setTitulo] = useState('');
   const [noivaEmail, setNoivaEmail] = useState('');
   const [noivaTelefone, setNoivaTelefone] = useState('');
   const [responsavelFinanceiro, setResponsavelFinanceiro] = useState('noivo');
+  // Parcelas previstas: viram a cobrança no Mercado Pago sozinhas quando o contrato for assinado
+  const [parcelasPrevistas, setParcelasPrevistas] = useState<{ valor: string; vencimento: string; forma: string }[]>([]);
 
 
   // Cobrança do contrato (Mercado Pago)
@@ -179,6 +181,9 @@ const [titulo, setTitulo] = useState('');
               telefone: noivaTelefone,
             },
             responsavel_financeiro: responsavelFinanceiro,
+            parcelas_previstas: parcelasPrevistas
+              .filter((p) => p.valor && p.vencimento)
+              .map((p) => ({ valor: Math.round(parseFloat(String(p.valor).replace(/\./g, '').replace(',', '.')) * 100) / 100, vencimento: p.vencimento, forma: p.forma || 'pix' })),
           },
         }),
       });
@@ -222,6 +227,7 @@ const [titulo, setTitulo] = useState('');
     setNoivaEmail('');
     setNoivaTelefone('');
     setResponsavelFinanceiro('noivo');
+    setParcelasPrevistas([]);
   };
 
   const handleEditar = (c: any) => {
@@ -248,6 +254,13 @@ const [titulo, setTitulo] = useState('');
     setNoivaCpf(c.dados?.signatario_2?.cpf || '');
     setNoivaEmail(c.dados?.signatario_2?.email || '');
     setNoivaTelefone(c.dados?.signatario_2?.telefone || '');
+    setParcelasPrevistas(
+      (Array.isArray(c.dados?.parcelas_previstas) ? c.dados.parcelas_previstas : []).map((p: any) => ({
+        valor: String(p.valor ?? '').replace('.', ','),
+        vencimento: String(p.vencimento || ''),
+        forma: p.forma || 'pix',
+      }))
+    );
     setResponsavelFinanceiro(c.dados?.responsavel_financeiro || 'noivo');
     setModalAberta(true);
   };
@@ -989,6 +1002,68 @@ const [titulo, setTitulo] = useState('');
                   placeholder="Reserva de data: R$ 150,00 no ato da contratação + Saldo: R$ 150,00 na entrega das fotos"
                 />
                 <p className="text-[10px] text-gray-500 mt-1">Separe as parcelas com " + ". Cada uma vira um item a), b), c) no contrato.</p>
+              </div>
+
+              <div className="border border-gray-200 rounded-xl p-3 bg-gray-50">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-[10px] font-bold uppercase text-gray-600">Parcelas da cobrança (Mercado Pago)</label>
+                  <button
+                    type="button"
+                    onClick={() => setParcelasPrevistas([...parcelasPrevistas, { valor: '', vencimento: '', forma: 'pix' }])}
+                    className="text-[10px] font-bold uppercase text-black hover:underline"
+                  >
+                    + Parcela
+                  </button>
+                </div>
+                {parcelasPrevistas.length === 0 && (
+                  <p className="text-[10px] text-gray-500">Sem parcelas aqui, a cobrança é gerada à mão depois da assinatura.</p>
+                )}
+                {parcelasPrevistas.map((p, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_1fr_90px_24px] gap-2 mb-2 items-center">
+                    <input
+                      value={p.valor}
+                      onChange={(e) => setParcelasPrevistas(parcelasPrevistas.map((x, j) => (j === i ? { ...x, valor: e.target.value } : x)))}
+                      className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs text-gray-900"
+                      placeholder="R$ 1.550,00"
+                      inputMode="decimal"
+                    />
+                    <input
+                      type="date"
+                      value={p.vencimento}
+                      onChange={(e) => setParcelasPrevistas(parcelasPrevistas.map((x, j) => (j === i ? { ...x, vencimento: e.target.value } : x)))}
+                      className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs text-gray-900"
+                    />
+                    <select
+                      value={p.forma}
+                      onChange={(e) => setParcelasPrevistas(parcelasPrevistas.map((x, j) => (j === i ? { ...x, forma: e.target.value } : x)))}
+                      className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs text-gray-900 bg-white"
+                    >
+                      <option value="pix">Pix</option>
+                      <option value="boleto">Boleto</option>
+                      <option value="cartao">Cartão</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setParcelasPrevistas(parcelasPrevistas.filter((_, j) => j !== i))}
+                      className="text-gray-400 hover:text-red-600 text-sm"
+                      aria-label="Remover parcela"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                {parcelasPrevistas.length > 0 && (() => {
+                  const soma = parcelasPrevistas.reduce((t, p) => t + (parseFloat(String(p.valor).replace(/\./g, '').replace(',', '.')) || 0), 0);
+                  const total = parseFloat(valorTotal || '0') || 0;
+                  const confere = Math.abs(soma - total) < 0.01;
+                  return (
+                    <p className={`text-[10px] mt-1 ${confere ? 'text-gray-500' : 'text-red-600 font-bold'}`}>
+                      Soma das parcelas: R$ {soma.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      {confere ? ' — confere com o valor total.' : ` — diferente do valor total (R$ ${total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}).`}
+                      {' '}Quando o contrato for assinado, a cobrança é gerada sozinha em nome do responsável financeiro.
+                    </p>
+                  );
+                })()}
               </div>
 
               <div>
