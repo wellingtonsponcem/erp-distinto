@@ -13,6 +13,7 @@ import {
   situacaoDe,
   SituacaoCobranca,
 } from './mercadopago';
+import { sincronizarContratoFinpo } from './finpo';
 
 // Fluxo: o contrato assinado vira parcelas (lançamentos "a receber"). A cobrança de cada parcela
 // (boleto, PIX ou link de cartão) só é gerada no Mercado Pago perto do vencimento, porque o boleto
@@ -212,6 +213,10 @@ export async function aplicarSituacao(lancamentoId: string, situacao: SituacaoCo
     // Expirada/cancelada: a parcela continua em aberto e pode ganhar nova cobrança
     await q('UPDATE lancamentos SET gateway_status = ? WHERE id = ?', [situacao === 'pendente' ? extra.status : situacao, l.id]);
   }
+  // Pago ou estornado muda o "a receber" do Finpo
+  if ((situacao === 'pago' && l.status !== 'pago') || (situacao === 'estornado' && l.status === 'pago')) {
+    if (l.contrato_id) await sincronizarContratoFinpo(String(l.contrato_id));
+  }
   return true;
 }
 
@@ -291,4 +296,5 @@ export async function prepararNovaCobranca(lancamentoId: string, novoVencimento?
       cobranca_enviada_em = NULL, vencimento = COALESCE(?, vencimento), forma_cobranca = COALESCE(?, forma_cobranca) WHERE id = ?`,
     [novoVencimento || null, novaForma || null, lancamentoId]
   );
+  if (novoVencimento && l.contrato_id) await sincronizarContratoFinpo(String(l.contrato_id));
 }
