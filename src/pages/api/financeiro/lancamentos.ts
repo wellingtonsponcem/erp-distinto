@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { requireAuth, generateId } from '@/lib/helpers';
 import { query, queryOne, auditLog, requireOwnership } from '@/lib/db';
+import { sincronizarFinpoPorLancamentos } from '@/lib/finpo';
 
 export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, user) => {
   const method = req.method;
@@ -131,6 +132,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       ]
     );
 
+    await sincronizarFinpoPorLancamentos([old]);
     return res.status(200).json({ ok: true });
   }
 
@@ -151,7 +153,9 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       return res.status(422).json({ erro: 'Lançamentos conciliados (OFX / Asaas) não podem ser excluídos.' });
     }
 
+    const removidos = await query('SELECT id, contrato_id FROM lancamentos WHERE id = ANY($1::text[])', [ids]);
     await query('DELETE FROM lancamentos WHERE id = ANY($1::text[])', [ids]);
+    await sincronizarFinpoPorLancamentos(removidos as any[]);
     for (const oid of ids) await auditLog(user.id, 'DELETE', 'lancamentos', String(oid), req.headers['x-forwarded-for'] as string || req.socket.remoteAddress);
     return res.status(200).json({ ok: true });
   }

@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { safeTimingEqual } from '@/lib/helpers';
 import { mercadoPagoConfigurado } from '@/lib/mercadopago';
 import { conferirCobrancasAbertas, emitirCobrancasPendentes } from '@/lib/cobrancas';
+import { sincronizarTodosFinpo } from '@/lib/finpo';
 
 // Rotina diária (vercel.json → crons): confere pagamentos em aberto e gera as cobranças
 // das parcelas que vencem nos próximos dias. A Vercel envia "Authorization: Bearer <CRON_SECRET>".
@@ -13,5 +14,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const conferidas = await conferirCobrancasAbertas();
   const emitidas = await emitirCobrancasPendentes();
-  return res.status(200).json({ ok: true, conferidas, emitidas });
+  const finpo = await sincronizarTodosFinpo();
+  return res.status(200).json({ ok: true, conferidas, emitidas, finpo });
 }

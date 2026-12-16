@@ -5,6 +5,7 @@ import { generateId } from '@/lib/helpers';
 import { assinafyService } from '@/lib/assinafy';
 import { renderContractForRow, gerarNumeroContrato } from '@/lib/contract-template';
 import { mercadoPagoConfigurado } from '@/lib/mercadopago';
+import { sincronizarContratoFinpo } from '@/lib/finpo';
 import {
   validarParcelas,
   criarParcelasContrato,
@@ -229,6 +230,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
 
         await criarParcelasContrato({ ...contrato, dados_json: JSON.stringify(dadosC) }, lista, user?.id);
         const emitidas = await emitirCobrancasPendentes({ contratoId: id });
+        await sincronizarContratoFinpo(id);
         const falhas = emitidas.filter((e) => !e.ok);
         return res.status(201).json({
           ok: true,
@@ -396,6 +398,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
               ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
               [lancId, `Contrato: ${titleFinal}`, valNum, cliente_nome || 'Cliente', hojeStr, `Ref. Contrato: ${id}`]
             );
+            await sincronizarContratoFinpo(id);
           } catch (e) {}
         }
       }
@@ -495,6 +498,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
               ON DUPLICATE KEY UPDATE valor = VALUES(valor)`,
               [lancId, `Contrato: ${titulo}`, valNum, cliente_nome || 'Cliente', hojeStr, `Ref. Contrato: ${id}`]
             );
+            await sincronizarContratoFinpo(id);
           } catch (e) {}
         }
       }
