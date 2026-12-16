@@ -184,6 +184,12 @@ export default function CobrancaContratoModal({ contrato, onClose, onChanged }: 
         <div>
           <div className="text-xs font-bold">{contrato.titulo}</div>
           <div className="text-xs font-mono text-sky-700 font-bold mt-0.5">{brl(total)}</div>
+          {contrato.dados?.finpo_sync && (
+            <div className={`text-[10px] mt-1 ${contrato.dados.finpo_sync.ok ? 'text-gray-500' : 'text-red-600 font-bold'}`}>
+              FinPo: {contrato.dados.finpo_sync.ok ? 'atualizado' : `último envio falhou (${contrato.dados.finpo_sync.erro || 'erro'})`} em{' '}
+              {new Date(contrato.dados.finpo_sync.em).toLocaleString('pt-BR')}
+            </div>
+          )}
         </div>
 
         {erro && <div className="text-xs bg-red-50 border border-red-200 text-red-700 rounded-xl px-3 py-2">{erro}</div>}

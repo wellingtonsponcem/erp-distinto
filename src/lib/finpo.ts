@@ -22,6 +22,9 @@ export interface ParcelaFinpo {
   valor: number;
   vencimento: string; // AAAA-MM-DD
   status: 'pendente' | 'pago';
+  pagoEm?: string; // AAAA-MM-DD
+  valorPago?: number;
+  cobranca?: { url: string; geradaEm?: string; forma?: string }; // Pix/boleto gerado no Mercado Pago
 }
 
 /** "Sinal (1/2) - Contrato de Prestação..." → "Distinto — Sinal (1/2)" */
@@ -39,13 +42,22 @@ export function parcelasParaFinpo(lancamentos: any[]): ParcelaFinpo[] {
   return ativos
     .filter((l) => !(temParcelas && ehLancamentoContrato(l)))
     .sort((a, b) => ymdDe(a.vencimento).localeCompare(ymdDe(b.vencimento)) || Number(a.parcela_atual || 0) - Number(b.parcela_atual || 0))
-    .map((l) => ({
-      id: String(l.id),
-      descricao: descricaoParcela(l),
-      valor: Math.round(Number(l.valor) * 100) / 100,
-      vencimento: ymdDe(l.vencimento),
-      status: l.status === 'pago' ? 'pago' : 'pendente',
-    }));
+    .map((l) => {
+      const p: ParcelaFinpo = {
+        id: String(l.id),
+        descricao: descricaoParcela(l),
+        valor: Math.round(Number(l.valor) * 100) / 100,
+        vencimento: ymdDe(l.vencimento),
+        status: l.status === 'pago' ? 'pago' : 'pendente',
+      };
+      if (p.status === 'pago') {
+        if (l.data_pagamento) p.pagoEm = ymdDe(l.data_pagamento);
+        if (Number(l.valor_pago) > 0) p.valorPago = Math.round(Number(l.valor_pago) * 100) / 100;
+      } else if (l.gateway_url && /^https:\/\//.test(String(l.gateway_url))) {
+        p.cobranca = { url: String(l.gateway_url), geradaEm: l.gateway_gerado_em ? new Date(l.gateway_gerado_em).toISOString() : undefined, forma: l.forma_cobranca || undefined };
+      }
+      return p;
+    });
 }
 
 /** Envia ao Finpo a situação atual das parcelas de um contrato. Nunca lança erro. */
@@ -55,7 +67,8 @@ export async function sincronizarContratoFinpo(contratoId: string): Promise<{ ok
     const contrato = (await q<any>('SELECT id, cliente_nome, titulo FROM contratos WHERE id = ? LIMIT 1', [contratoId]))[0];
     if (!contrato) return { ok: false, erro: 'Contrato não encontrado.' };
     const lancamentos = await q<any>(
-      `SELECT id, tipo, descricao, valor, vencimento, status, parcela_atual FROM lancamentos
+      `SELECT id, tipo, descricao, valor, valor_pago, vencimento, status, parcela_atual, data_pagamento,
+              gateway_url, gateway_gerado_em, forma_cobranca FROM lancamentos
        WHERE tipo = 'receber' AND (contrato_id = ? OR id = ?)`,
       [contratoId, idLancamentoContrato(contratoId)]
     );
@@ -70,10 +83,24 @@ export async function sincronizarContratoFinpo(contratoId: string): Promise<{ ok
       const corpo: any = await res.json().catch(() => ({}));
       throw new Error(`HTTP ${res.status}${corpo?.error ? `: ${corpo.error}` : ''}`);
     }
+    await registrarEnvio(contratoId, { ok: true, parcelas: parcelas.length });
     return { ok: true, parcelas: parcelas.length };
   } catch (e: any) {
-    console.warn('[finpo] falha ao sincronizar contrato', contratoId, e?.message);
+    console.error('[finpo] falha ao sincronizar contrato', contratoId, e?.message);
+    await registrarEnvio(contratoId, { ok: false, erro: String(e?.message || e).slice(0, 300) });
     return { ok: false, erro: e?.message };
+  }
+}
+
+// Guarda no contrato o resultado do último envio (dados.finpo_sync), para ver falhas sem depender do log
+async function registrarEnvio(contratoId: string, r: { ok: boolean; parcelas?: number; erro?: string }) {
+  try {
+    await q(`UPDATE contratos SET dados_json = JSON_SET(COALESCE(NULLIF(dados_json, ''), '{}'), '$.finpo_sync', JSON_EXTRACT(?, '$')) WHERE id = ?`, [
+      JSON.stringify({ ...r, em: new Date().toISOString() }),
+      contratoId,
+    ]);
+  } catch (e: any) {
+    console.warn('[finpo] não registrou o envio', contratoId, e?.message);
   }
 }
 

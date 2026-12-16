@@ -195,6 +195,9 @@ export async function emitirCobrancasPendentes(filtro: { contratoId?: string; la
       resultado.push({ id: l.id, ok: false, erro: e?.message });
     }
   }
+  // Cobrança gerada: o Finpo recebe o link de cada parcela emitida
+  const contratos = new Set(pendentes.filter((l) => resultado.some((r) => r.id === l.id && r.ok)).map((l) => String(l.contrato_id)));
+  for (const cid of contratos) await sincronizarContratoFinpo(cid);
   return resultado;
 }
 
@@ -297,7 +300,7 @@ export async function prepararNovaCobranca(lancamentoId: string, novoVencimento?
       cobranca_enviada_em = NULL, vencimento = COALESCE(?, vencimento), forma_cobranca = COALESCE(?, forma_cobranca) WHERE id = ?`,
     [novoVencimento || null, novaForma || null, lancamentoId]
   );
-  if (novoVencimento && l.contrato_id) await sincronizarContratoFinpo(String(l.contrato_id));
+  if (l.contrato_id) await sincronizarContratoFinpo(String(l.contrato_id));
 }
 
 // ---------------------------------------------------------------------------------------------
